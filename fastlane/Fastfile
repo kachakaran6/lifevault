@@ -1,0 +1,45 @@
+default_platform(:android)
+
+platform :android do
+  desc "Run formatting, static analysis, and tests"
+  lane :test do
+    sh("dart format --output=none --set-exit-if-changed lib test")
+    sh("flutter analyze")
+    sh("flutter test")
+  end
+
+  desc "Build Android App Bundle (release)"
+  lane :android_build do
+    sh("flutter build appbundle --release")
+  end
+
+  desc "Upload to internal testing — requires LIFEVAULT_RELEASE_APPROVED=true"
+  lane :internal do
+    UI.user_error!("Owner approval required: set LIFEVAULT_RELEASE_APPROVED=true") unless ENV["LIFEVAULT_RELEASE_APPROVED"] == "true"
+    android_build
+    upload_to_play_store(
+      track: "internal",
+      aab: "../build/app/outputs/bundle/release/app-release.aab"
+    )
+  end
+
+  desc "Upload to closed testing — requires LIFEVAULT_RELEASE_APPROVED=true"
+  lane :closed do
+    UI.user_error!("Owner approval required: set LIFEVAULT_RELEASE_APPROVED=true") unless ENV["LIFEVAULT_RELEASE_APPROVED"] == "true"
+    android_build
+    upload_to_play_store(
+      track: "beta",
+      aab: "../build/app/outputs/bundle/release/app-release.aab"
+    )
+  end
+
+  desc "Upload to production — requires LIFEVAULT_RELEASE_APPROVED=true and RELEASE_CHECKLIST sign-off"
+  lane :production do
+    UI.user_error!("Owner approval required: set LIFEVAULT_RELEASE_APPROVED=true") unless ENV["LIFEVAULT_RELEASE_APPROVED"] == "true"
+    android_build
+    upload_to_play_store(
+      track: "production",
+      aab: "../build/app/outputs/bundle/release/app-release.aab"
+    )
+  end
+end

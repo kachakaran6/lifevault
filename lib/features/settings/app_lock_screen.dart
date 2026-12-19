@@ -1,0 +1,230 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
+
+import '../../app/providers.dart';
+import '../../core/config/app_config.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/common_widgets.dart';
+
+/// Local app lock screen supporting PIN (with rate limiting) and optional biometrics.
+class AppLockScreen extends ConsumerStatefulWidget {
+  const AppLockScreen({super.key, required this.onUnlocked});
+
+  final VoidCallback onUnlocked;
+
+  @override
+  ConsumerState<AppLockScreen> createState() => _AppLockScreenState();
+}
+
+class _AppLockScreenState extends ConsumerState<AppLockScreen> {
+  final _pinController = TextEditingController();
+  final _localAuth = LocalAuthentication();
+  String? _error;
+  bool _busy = false;
+  DateTime? _lockoutUntil;
+  Timer? _timer;
+  bool _biometricAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initLockState();
+  }
+
+  Future<void> _initLockState() async {
+    final keyManager = ref.read(keyManagerProvider);
+    final lockout = await keyManager.getLockoutUntil();
+    final settings = await ref.read(appSettingsProvider.future);
+    bool canBio = false;
+    if (settings.biometricEnabled) {
+      try {
+        canBio =
+            await _localAuth.canCheckBiometrics &&
+            await _localAuth.isDeviceSupported();
+      } catch (_) {
+        canBio = false;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _lockoutUntil = lockout;
+      _biometricAvailable = canBio;
+    });
+    if (lockout != null) {
+      _startLockoutTimer();
+    } else if (canBio) {
+      await _tryBiometric();
+    }
+  }
+
+  void _startLockoutTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_lockoutUntil == null ||
+          DateTime.now().toUtc().isAfter(_lockoutUntil!)) {
+        _timer?.cancel();
+        if (mounted) {
+          setState(() {
+            _lockoutUntil = null;
+            _error = null;
+          });
+        }
+      } else if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  Future<void> _tryBiometric() async {
+    try {
+      final authenticated = await _localAuth.authenticate(
+        localizedReason: 'Unlock LifeVault to access your medical folder',
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+      );
+      if (authenticated && mounted) {
+        widget.onUnlocked();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Biometric unlock unavailable. Please enter your PIN.';
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyPin() async {
+    final pin = _pinController.text.trim();
+    if (pin.length < 4) {
+      setState(() => _error = 'Enter your 4 to 6 digit PIN.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final res = await ref.read(keyManagerProvider).verifyPin(pin);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (res.isValid) {
+      _pinController.clear();
+      widget.onUnlocked();
+      return;
+    }
+
+    _pinController.clear();
+    if (res.isLockedOut && res.lockoutUntil != null) {
+      setState(() {
+        _lockoutUntil = res.lockoutUntil;
+        _error = 'Too many failed attempts. Please wait before trying again.';
+      });
+      _startLockoutTimer();
+    } else {
+      final remaining = (AppConfig.maxPinAttemptsBeforeLockout - res.attempts)
+          .clamp(0, AppConfig.maxPinAttemptsBeforeLockout);
+      setState(() {
+        _error = remaining > 0
+            ? 'Incorrect PIN. $remaining attempt(s) before temporary lockout.'
+            : 'Incorrect PIN.';
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isLockedOut =
+        _lockoutUntil != null && _lockoutUntil!.isAfter(DateTime.now().toUtc());
+    final waitSeconds = isLockedOut
+        ? _lockoutUntil!.difference(DateTime.now().toUtc()).inSeconds + 1
+        : 0;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppTokens.gutter),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(child: BrandLogo(size: 56)),
+                  const SizedBox(height: AppTokens.space16),
+                  Text(
+                    'LifeVault is locked',
+                    style: theme.textTheme.headlineMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppTokens.space8),
+                  Text(
+                    'Enter your local PIN to unlock your medical records.',
+                    style: theme.textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppTokens.space24),
+                  TextField(
+                    controller: _pinController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 6,
+                    enabled: !isLockedOut && !_busy,
+                    decoration: const InputDecoration(
+                      labelText: 'PIN',
+                      prefixIcon: Icon(Icons.pin_outlined),
+                      counterText: '',
+                    ),
+                    onSubmitted: (_) => _verifyPin(),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: AppTokens.space12),
+                    Text(
+                      isLockedOut
+                          ? '$_error Try again in ${waitSeconds}s.'
+                          : _error!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  const SizedBox(height: AppTokens.space16),
+                  FilledButton.icon(
+                    onPressed: (isLockedOut || _busy) ? null : _verifyPin,
+                    icon: const Icon(Icons.lock_open_outlined),
+                    label: Text(_busy ? 'Checking...' : 'Unlock with PIN'),
+                  ),
+                  if (_biometricAvailable) ...[
+                    const SizedBox(height: AppTokens.space12),
+                    OutlinedButton.icon(
+                      onPressed: isLockedOut ? null : _tryBiometric,
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Use biometrics'),
+                    ),
+                  ],
+                  const SizedBox(height: AppTokens.space24),
+                  Text(
+                    'Biometrics are never the only unlock method. Your PIN is '
+                    'always stored as a salted cryptographic hash on this device.',
+                    style: theme.textTheme.labelSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
