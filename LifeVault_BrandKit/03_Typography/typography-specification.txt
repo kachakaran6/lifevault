@@ -1,0 +1,12 @@
+LifeVault Typography System
+Primary family: Inter (use for headings, UI and body copy)
+Fallbacks: Arial, Helvetica, sans-serif
+Display / H1: 32 px / 700 / line-height 1.15
+H2: 24 px / 650 / line-height 1.25
+H3: 20 px / 600 / line-height 1.30
+Body: 16 px / 400 / line-height 1.50
+Body small: 14 px / 400 / line-height 1.45
+Caption / metadata: 12 px / 500 / line-height 1.35
+Button: 15 px / 600 / line-height 1.2
+Emergency critical data: 18–24 px / 700; never use color as the only signal.
+Keep paragraphs short; use sentence case; avoid all-caps for long labels.

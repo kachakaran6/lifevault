@@ -1,0 +1,2 @@
+# CLAUDE instructions
+`AGENTS.md` is authoritative. Use this file as the Claude Code entry point. Work in small, reviewable patches. Do not rewrite large files or reorganise architecture without an approved roadmap task. Preserve PRD wording and scope. Treat health data, identity data, keys and backups as highly sensitive. Verify every claim with executed tests. Maintain `HANDOVER.md`, `BUGS.md`, `DIFFS.md` and `ROADMAP.md` after each completed task.

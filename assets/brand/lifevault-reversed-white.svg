@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="420" viewBox="0 0 1400 420">
+<rect width="1400" height="420" fill="#0F4C81"/>
+<g transform="translate(30 20) scale(.78)"><path d="M256 438 C220 405 76 294 48 206 C20 117 79 54 158 54 C202 54 237 78 256 112 C275 78 310 54 354 54 C433 54 492 117 464 206 C436 294 292 405 256 438Z" fill="#2D7DD2"/><path d="M256 438 C292 405 436 294 464 206 C492 117 433 54 354 54 C310 54 275 78 256 112Z" fill="#22C55E"/><path d="M222 150 h68 v72 h72 v68 h-72 v72 h-68 v-72 h-72 v-68 h72z" fill="#FFFFFF"/></g>
+<text x="440" y="230" font-family="Inter,Arial,sans-serif" font-size="150" font-weight="700" fill="#FFFFFF">LifeVault</text>
+<text x="450" y="300" font-family="Inter,Arial,sans-serif" font-size="39" fill="#EAF3FC">Personal Medical Emergency Folder</text></svg>

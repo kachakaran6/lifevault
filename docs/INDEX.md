@@ -1,0 +1,28 @@
+# Included files
+
+- `AGENTS.md`
+- `ANTIGRAVITY_START_PROMPT.md`
+- `ARCHITECTURE.md`
+- `BUGS.md`
+- `CHECKLIST.md`
+- `CLAUDE.md`
+- `CODEX.md`
+- `CODE_OWNERSHIP.md`
+- `CONSTRAINTS.md`
+- `DECISIONS.md`
+- `DEPENDENCIES.md`
+- `DIFFS.md`
+- `ENV.template.md`
+- `FASTLANE.md`
+- `FLOW.md`
+- `GIT_WORKFLOW.md`
+- `HANDOVER.md`
+- `MENTAL-MODEL.md`
+- `MODELS.md`
+- `PRD.md`
+- `README.md`
+- `RELEASE_CHECKLIST.md`
+- `ROADMAP.md`
+- `ROLLBACK.md`
+- `SECURITY.md`
+- `THEMES.md`

@@ -1,0 +1,18 @@
+# RELEASE CHECKLIST — Play Store
+- [ ] Product owner approves release candidate.
+- [ ] All MVP acceptance criteria pass.
+- [ ] Privacy/security review completed, including applicable India requirements.
+- [ ] Privacy policy accurately describes strictly local MVP behaviour and any OS handoffs.
+- [ ] Google Play Data safety and app-content declarations reviewed for actual implementation.
+- [ ] Application ID is `com.samyukt.lifefvault`.
+- [ ] Version name/code valid and code greater than previous published code.
+- [ ] Release signing key verified; no key material in Git.
+- [ ] `flutter analyze`, tests and release build pass.
+- [ ] Airplane-mode, app restart, device restart and backup/restore tested.
+- [ ] Permissions are minimal and requested contextually.
+- [ ] No medical data network transmission or sensitive logging.
+- [ ] Emergency Mode usability and accessibility reviewed.
+- [ ] Store screenshots, icon, feature graphic and listing reviewed.
+- [ ] Fastlane internal/closed upload verified with owner approval.
+- [ ] Production rollout explicitly approved by release owner.
+- [ ] Release notes, commit/tag and rollback plan recorded.

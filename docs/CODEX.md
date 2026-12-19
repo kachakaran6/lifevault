@@ -1,0 +1,2 @@
+# CODEX instructions
+Follow `AGENTS.md` as the canonical instruction set. Before every task, inspect repository state and read the current handover. Implement one roadmap item only. Never change protected files, dependencies, encryption, backup, signing or release configuration without the approvals required by `CONSTRAINTS.md` and `DECISIONS.md`. Run the checks and record actual evidence. Do not invent tool output, commit hashes or successful uploads. Stop and ask when an ADR is blocking.
