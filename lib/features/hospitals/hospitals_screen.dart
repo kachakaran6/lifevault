@@ -27,6 +27,12 @@ class HospitalsScreen extends ConsumerWidget {
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
     final emgCtrl = TextEditingController(text: existing?.emergencyPhone ?? '');
     final facCtrl = TextEditingController(text: existing?.facilities ?? '');
+    final latCtrl = TextEditingController(
+      text: existing?.latitude?.toString() ?? '',
+    );
+    final lngCtrl = TextEditingController(
+      text: existing?.longitude?.toString() ?? '',
+    );
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
     final saved = await showDialog<bool>(
@@ -70,6 +76,36 @@ class HospitalsScreen extends ConsumerWidget {
                 decoration: const InputDecoration(
                   labelText: 'Facilities (e.g. ICU, trauma)',
                 ),
+              ),
+              const SizedBox(height: AppTokens.space12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: latCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Latitude (opt.)',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                  Expanded(
+                    child: TextField(
+                      controller: lngCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Longitude (opt.)',
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AppTokens.space12),
               TextField(
@@ -117,6 +153,8 @@ class HospitalsScreen extends ConsumerWidget {
               facilities: facCtrl.text.trim().isEmpty
                   ? null
                   : facCtrl.text.trim(),
+              latitude: double.tryParse(latCtrl.text.trim()),
+              longitude: double.tryParse(lngCtrl.text.trim()),
               notes: notesCtrl.text.trim().isEmpty
                   ? null
                   : notesCtrl.text.trim(),

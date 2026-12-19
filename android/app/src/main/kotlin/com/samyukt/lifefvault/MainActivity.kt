@@ -11,11 +11,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Protect recent-apps preview and screenshots by default until Dart preference loads.
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
+        // Screenshots are allowed by default; user can opt in via Settings if desired.
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

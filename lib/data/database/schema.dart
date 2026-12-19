@@ -9,7 +9,7 @@ abstract final class DatabaseSchema {
       app_lock_enabled INTEGER NOT NULL DEFAULT 0,
       biometric_enabled INTEGER NOT NULL DEFAULT 0,
       lock_timeout_seconds INTEGER NOT NULL DEFAULT 60,
-      secure_screen_enabled INTEGER NOT NULL DEFAULT 1,
+      secure_screen_enabled INTEGER NOT NULL DEFAULT 0,
       theme_mode TEXT NOT NULL DEFAULT 'system',
       accent_id TEXT NOT NULL DEFAULT 'ocean',
       language_code TEXT NOT NULL DEFAULT 'en',

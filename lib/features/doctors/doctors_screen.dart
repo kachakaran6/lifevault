@@ -24,6 +24,9 @@ class DoctorsScreen extends ConsumerWidget {
     final specCtrl = TextEditingController(text: existing?.specialty ?? '');
     final clinicCtrl = TextEditingController(text: existing?.clinic ?? '');
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final altPhoneCtrl = TextEditingController(
+      text: existing?.alternatePhone ?? '',
+    );
     final addrCtrl = TextEditingController(text: existing?.address ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var isPrimary = false;
@@ -68,6 +71,14 @@ class DoctorsScreen extends ConsumerWidget {
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(labelText: 'Phone'),
+                ),
+                const SizedBox(height: AppTokens.space12),
+                TextField(
+                  controller: altPhoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Alternate phone',
+                  ),
                 ),
                 const SizedBox(height: AppTokens.space12),
                 TextField(
@@ -141,6 +152,9 @@ class DoctorsScreen extends ConsumerWidget {
               phone: phoneCtrl.text.trim().isEmpty
                   ? null
                   : phoneCtrl.text.trim(),
+              alternatePhone: altPhoneCtrl.text.trim().isEmpty
+                  ? null
+                  : altPhoneCtrl.text.trim(),
               address: addrCtrl.text.trim().isEmpty
                   ? null
                   : addrCtrl.text.trim(),

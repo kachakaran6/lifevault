@@ -40,6 +40,7 @@ class InsuranceScreen extends ConsumerWidget {
       text: existing?.policyNumber ?? '',
     );
     final covCtrl = TextEditingController(text: existing?.coverageAmount ?? '');
+    final startCtrl = TextEditingController(text: existing?.startDate ?? '');
     final expCtrl = TextEditingController(text: existing?.expiryDate ?? '');
     final tpaCtrl = TextEditingController(text: existing?.tpa ?? '');
     final helpCtrl = TextEditingController(text: existing?.helplinePhone ?? '');
@@ -47,6 +48,8 @@ class InsuranceScreen extends ConsumerWidget {
       text: existing?.cashlessHelpline ?? '',
     );
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
+    final allDocs = ref.read(documentsProvider).value ?? [];
+    String? documentId = existing?.documentId;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -97,11 +100,42 @@ class InsuranceScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppTokens.space12),
                 TextField(
+                  controller: startCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Start date (YYYY-MM-DD)',
+                  ),
+                ),
+                const SizedBox(height: AppTokens.space12),
+                TextField(
                   controller: expCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Expiry date (YYYY-MM-DD)',
                   ),
                 ),
+                if (allDocs.isNotEmpty) ...[
+                  const SizedBox(height: AppTokens.space12),
+                  DropdownButtonFormField<String?>(
+                    initialValue: allDocs.any((d) => d.id == documentId)
+                        ? documentId
+                        : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Attached policy document (opt.)',
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('None'),
+                      ),
+                      ...allDocs.map(
+                        (d) => DropdownMenuItem<String?>(
+                          value: d.id,
+                          child: Text(d.title),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => documentId = v),
+                  ),
+                ],
                 const SizedBox(height: AppTokens.space12),
                 TextField(
                   controller: tpaCtrl,
@@ -167,6 +201,9 @@ class InsuranceScreen extends ConsumerWidget {
               coverageAmount: covCtrl.text.trim().isEmpty
                   ? null
                   : covCtrl.text.trim(),
+              startDate: startCtrl.text.trim().isEmpty
+                  ? null
+                  : startCtrl.text.trim(),
               expiryDate: expCtrl.text.trim().isEmpty
                   ? null
                   : expCtrl.text.trim(),
@@ -177,6 +214,7 @@ class InsuranceScreen extends ConsumerWidget {
               cashlessHelpline: cashlessCtrl.text.trim().isEmpty
                   ? null
                   : cashlessCtrl.text.trim(),
+              documentId: documentId,
               notes: notesCtrl.text.trim().isEmpty
                   ? null
                   : notesCtrl.text.trim(),

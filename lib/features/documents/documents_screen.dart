@@ -388,16 +388,37 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             ),
           ),
 
-          // Small status line + sort toggle
+          // Small status line + person filter + sort toggle
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppTokens.screenPadding,
             ),
             child: Row(
               children: [
+                if (profiles.length > 1) ...[
+                  DropdownButton<String?>(
+                    value: _selectedPersonId,
+                    underline: const SizedBox.shrink(),
+                    hint: const Text('All people'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('All people'),
+                      ),
+                      ...profiles.map(
+                        (p) => DropdownMenuItem<String?>(
+                          value: p.id,
+                          child: Text(p.name),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _selectedPersonId = v),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                ],
                 Expanded(
                   child: Text(
-                    'Encrypted vault · ${AppFormatters.formatBytes(vaultBytes)}',
+                    'Vault · ${AppFormatters.formatBytes(vaultBytes)}',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ),

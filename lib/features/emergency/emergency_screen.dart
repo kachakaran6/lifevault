@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/providers.dart';
 import '../../core/config/app_config.dart';
@@ -702,6 +703,50 @@ class _EmergencyBody extends StatelessWidget {
         const DisclaimerBanner(
           compact: true,
           text: AppConfig.medicalDisclaimer,
+        ),
+        const SizedBox(height: AppTokens.space12),
+        SecondaryButton(
+          label: 'Share emergency summary',
+          icon: Icons.share_outlined,
+          foregroundColor: fg,
+          borderColor: border,
+          onPressed: () {
+            final buf = StringBuffer()
+              ..writeln('EMERGENCY SUMMARY — ${p.name}')
+              ..writeln(
+                'Blood group: ${p.isBloodGroupKnown ? p.bloodGroup : 'Unknown / Not tested'}',
+              )
+              ..writeln(
+                'Allergies: ${summary.allergies.isEmpty ? (p.allergyStatus == AllergyStatus.confirmedNone ? 'No known allergies' : 'Unknown / Not recorded') : summary.allergies.map((a) => '${a.substance} (${a.severity.label})').join(', ')}',
+              );
+            if (summary.conditions.isNotEmpty) {
+              buf.writeln(
+                'Conditions: ${summary.conditions.map((c) => c.name).join(', ')}',
+              );
+            }
+            if (summary.activeMedications.isNotEmpty) {
+              buf.writeln(
+                'Medicines: ${summary.activeMedications.map((m) => m.name).join(', ')}',
+              );
+            }
+            if (summary.emergencyContacts.isNotEmpty) {
+              buf.writeln(
+                'Emergency contacts: ${summary.emergencyContacts.map((c) => '${c.name} (${c.phone})').join(', ')}',
+              );
+            }
+            if (summary.savedHospitals.isNotEmpty) {
+              buf.writeln('Hospital: ${summary.savedHospitals.first.name}');
+            }
+            buf.writeln(
+              '\nUser-entered via LifeVault. Confirm details where possible.',
+            );
+            SharePlus.instance.share(
+              ShareParams(
+                text: buf.toString(),
+                subject: 'Emergency Summary — ${p.name}',
+              ),
+            );
+          },
         ),
         const SizedBox(height: AppTokens.space16),
       ],

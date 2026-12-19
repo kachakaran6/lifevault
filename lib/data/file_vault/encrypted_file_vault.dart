@@ -146,7 +146,7 @@ class EncryptedFileVault {
       RegExp(r'[^a-zA-Z0-9._-]'),
       '_',
     );
-    final outFile = File(p.join(tempDir.path, safeName));
+    final outFile = File(p.join(tempDir.path, 'lv_export_$safeName'));
     await outFile.writeAsBytes(bytes, flush: true);
     return outFile;
   }
@@ -167,12 +167,22 @@ class EncryptedFileVault {
     return total;
   }
 
-  /// Removes orphaned staging files left behind by interrupted imports.
+  /// Removes orphaned staging and temporary decrypted export files.
   Future<void> cleanupStaging() async {
     final dir = await _stagingDir();
     await for (final entity in dir.list(followLinks: false)) {
       if (entity is File) {
         await _safeDelete(entity);
+      }
+    }
+    final tempExportDir = _baseDirectoryOverride != null
+        ? Directory(p.join(_baseDirectoryOverride.path, 'temp_export'))
+        : Directory(p.join((await getTemporaryDirectory()).path));
+    if (await tempExportDir.exists()) {
+      await for (final entity in tempExportDir.list(followLinks: false)) {
+        if (entity is File && entity.path.contains('lv_export_')) {
+          await _safeDelete(entity);
+        }
       }
     }
   }
