@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Create or edit a person profile (PRD §Person profiles).
 class ProfileFormScreen extends ConsumerStatefulWidget {
@@ -217,6 +218,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                     initialValue: _bloodGroup,
                     decoration: const InputDecoration(
                       labelText: 'Blood group',
+                      helperText: AppStrings.helpBloodGroup,
                       prefixIcon: Icon(Icons.bloodtype_outlined),
                     ),
                     items: kBloodGroups

@@ -11,7 +11,9 @@ import '../../core/errors/app_failure.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Encrypted Medical Document Vault: scrollable chips, single CTA when empty.
 class DocumentsScreen extends ConsumerStatefulWidget {
@@ -335,7 +337,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     final hasDocs = filteredDocs.isNotEmpty;
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Documents'),
+      appBar: const AppTopBar(
+        title: 'Documents',
+        actions: [
+          HelpIconButton(title: 'Documents', help: AppStrings.helpDocuments),
+        ],
+      ),
       // Show floating "+" ONLY when documents already exist.
       floatingActionButton: hasDocs
           ? FloatingActionButton(
@@ -419,7 +426,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     icon: Icons.folder_open_outlined,
                     title: 'No documents yet',
                     message:
-                        'Import PDF or image reports. Stored encrypted offline.',
+                        '${AppStrings.helpDocuments.what}\n${AppStrings.helpDocuments.add}',
                     actionLabel: _importing
                         ? 'Importing...'
                         : 'Import document',

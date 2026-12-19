@@ -7,7 +7,9 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Emergency Contacts directory: uniform layout, single CTA when empty.
 class ContactsScreen extends ConsumerWidget {
@@ -63,6 +65,7 @@ class ContactsScreen extends ConsumerWidget {
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
                     labelText: 'Primary phone *',
+                    helperText: AppStrings.helpEmergencyContact,
                   ),
                 ),
                 const SizedBox(height: AppTokens.space12),
@@ -181,7 +184,12 @@ class ContactsScreen extends ConsumerWidget {
     final hasItems = contactsAsync.value?.isNotEmpty == true;
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Contacts'),
+      appBar: const AppTopBar(
+        title: 'Contacts',
+        actions: [
+          HelpIconButton(title: 'Contacts', help: AppStrings.helpContacts),
+        ],
+      ),
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add contact',
@@ -198,7 +206,8 @@ class ContactsScreen extends ConsumerWidget {
             return EmptyState(
               icon: Icons.contact_phone_outlined,
               title: 'No emergency contacts yet',
-              message: 'Add family or trusted people to call quickly.',
+              message:
+                  '${AppStrings.helpContacts.what}\n${AppStrings.helpContacts.add}',
               actionLabel: 'Add contact',
               onAction: () => _showContactDialog(context, ref),
             );

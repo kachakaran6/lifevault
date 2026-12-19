@@ -8,6 +8,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
+import '../../l10n/app_strings.dart';
 
 /// Clean Settings screen grouped into 3 simple cards:
 /// Appearance (non-wrapping 3-segment theme + 5 ringed colour dots),
@@ -130,7 +132,12 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Settings'),
+      appBar: const AppTopBar(
+        title: 'Settings',
+        actions: [
+          HelpIconButton(title: 'Settings', help: AppStrings.helpSettings),
+        ],
+      ),
       body: settingsAsync.when(
         loading: () => const LoadingStateView(),
         error: (_, _) =>
@@ -315,6 +322,24 @@ class SettingsScreen extends ConsumerWidget {
                       subtitle: AppFormatters.formatBytes(vaultBytes),
                       showChevron: true,
                       onTap: () => context.push('/documents'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppTokens.cardGap),
+
+              // 4. HELP
+              InfoCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Help', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppTokens.space4),
+                    SettingRow(
+                      title: 'Replay guide',
+                      subtitle: 'View the 4-step welcome and Do/Don’t guide',
+                      showChevron: true,
+                      onTap: () => context.push('/onboarding?replay=true'),
                     ),
                   ],
                 ),

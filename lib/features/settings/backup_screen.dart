@@ -14,6 +14,8 @@ import '../../core/errors/app_failure.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
+import '../../l10n/app_strings.dart';
 
 /// Clean Backup & Restore screen: plain info card, status card, two stacked buttons.
 class BackupScreen extends ConsumerStatefulWidget {
@@ -110,6 +112,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _exportBackup() async {
+    final acknowledged = await showBackupPassphraseReminderSheet(context);
+    if (!acknowledged || !mounted) return;
+
     final passphrase = await _promptPassphrase(
       title: 'Create backup',
       description:
@@ -267,7 +272,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final settings = ref.watch(appSettingsProvider).value;
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Backup & Restore'),
+      appBar: const AppTopBar(
+        title: 'Backup & Restore',
+        actions: [
+          HelpIconButton(
+            title: 'Backup & Restore',
+            help: AppStrings.helpBackup,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(AppTokens.screenPadding),
         children: [

@@ -7,7 +7,9 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Insurance policies directory: plain 1-line note, masked numbers, single CTA when empty.
 class InsuranceScreen extends ConsumerWidget {
@@ -197,7 +199,12 @@ class InsuranceScreen extends ConsumerWidget {
     final hasItems = policiesAsync.value?.isNotEmpty == true;
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Insurance'),
+      appBar: const AppTopBar(
+        title: 'Insurance',
+        actions: [
+          HelpIconButton(title: 'Insurance', help: AppStrings.helpInsurance),
+        ],
+      ),
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add policy',
@@ -232,7 +239,7 @@ class InsuranceScreen extends ConsumerWidget {
                     icon: Icons.health_and_safety_outlined,
                     title: 'No policies saved yet',
                     message:
-                        'Store policy numbers and claim helplines offline.',
+                        '${AppStrings.helpInsurance.what}\n${AppStrings.helpInsurance.add}',
                     actionLabel: 'Add policy',
                     onAction: () => _showPolicyDialog(context, ref),
                   );

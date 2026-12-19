@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../config/app_config.dart';
 import '../theme/app_tokens.dart';
@@ -49,7 +48,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Offline BrandKit SVG logo widget.
+/// Offline LifeVault logo widget using `assets/logo/lifevault_logo.png`.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({
     super.key,
@@ -64,16 +63,26 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final asset = horizontal
-        ? (reversed
-              ? 'assets/brand/lifevault-reversed-white.svg'
-              : 'assets/brand/lifevault-primary-horizontal.svg')
-        : 'assets/brand/lifevault-icon-primary.svg';
-
-    return SvgPicture.asset(
-      asset,
+    final icon = Image.asset(
+      'assets/logo/lifevault_logo.png',
       height: size,
-      semanticsLabel: AppConfig.appName,
+      width: size,
+      semanticLabel: AppConfig.appName,
+    );
+    if (!horizontal) return icon;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        icon,
+        const SizedBox(width: AppTokens.space8),
+        Text(
+          AppConfig.appName,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: reversed ? Colors.white : null,
+          ),
+        ),
+      ],
     );
   }
 }

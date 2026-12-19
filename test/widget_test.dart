@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifevault/core/theme/app_theme.dart';
 import 'package:lifevault/core/widgets/common_widgets.dart';
+import 'package:lifevault/core/widgets/journey_widgets.dart';
 
 void main() {
   testWidgets('MaskedTextRow hides identifier by default and toggles reveal', (
@@ -14,10 +15,7 @@ void main() {
           accent: AppAccentId.ocean,
         ),
         home: const Scaffold(
-          body: MaskedTextRow(
-            label: 'Policy number',
-            value: 'POL-98765432',
-          ),
+          body: MaskedTextRow(label: 'Policy number', value: 'POL-98765432'),
         ),
       ),
     );
@@ -34,22 +32,23 @@ void main() {
     expect(find.text('••••••••5432'), findsOneWidget);
   });
 
-  testWidgets('DisclaimerBanner renders plain footer text without warning box', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.build(
-          brightness: Brightness.light,
-          accent: AppAccentId.ocean,
+  testWidgets(
+    'DisclaimerBanner renders plain footer text without warning box',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(
+            brightness: Brightness.light,
+            accent: AppAccentId.ocean,
+          ),
+          home: const Scaffold(body: DisclaimerBanner()),
         ),
-        home: const Scaffold(body: DisclaimerBanner()),
-      ),
-    );
+      );
 
-    expect(find.textContaining('does not diagnose'), findsOneWidget);
-    expect(find.byIcon(Icons.info_outline), findsNothing);
-  });
+      expect(find.textContaining('does not diagnose'), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline), findsNothing);
+    },
+  );
 
   testWidgets('StatusChip always renders icon and label together', (
     tester,
@@ -61,10 +60,7 @@ void main() {
           accent: AppAccentId.forest,
         ),
         home: const Scaffold(
-          body: StatusChip(
-            icon: Icons.bloodtype_outlined,
-            label: 'O+',
-          ),
+          body: StatusChip(icon: Icons.bloodtype_outlined, label: 'O+'),
         ),
       ),
     );
@@ -146,4 +142,50 @@ void main() {
     await tester.pump();
     expect(value, isTrue);
   });
+
+  testWidgets(
+    'Journey widgets: DoDontCard, ChecklistTile, HelpSheet render cleanly',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(
+            brightness: Brightness.light,
+            accent: AppAccentId.ocean,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const DoDontCard(
+                    title: 'DO',
+                    bullets: ['Add one profile'],
+                    isDo: true,
+                  ),
+                  ChecklistTile(
+                    title: '1. Create your first profile',
+                    done: true,
+                    onTap: () {},
+                  ),
+                  const HelpSheet(
+                    title: 'Documents',
+                    help: (
+                      what: 'Encrypted folder',
+                      add: 'Latest report',
+                      dont: 'Rely on WhatsApp',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('DO'), findsOneWidget);
+      expect(find.text('Add one profile'), findsOneWidget);
+      expect(find.text('1. Create your first profile'), findsOneWidget);
+      expect(find.text('What is this?'), findsOneWidget);
+      expect(find.text('Encrypted folder'), findsOneWidget);
+    },
+  );
 }

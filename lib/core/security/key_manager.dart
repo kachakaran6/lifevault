@@ -24,6 +24,8 @@ class KeyManager {
   static const _pinSaltName = 'lv_pin_salt_v1';
   static const _pinAttemptsName = 'lv_pin_attempts_v1';
   static const _pinLockoutUntilName = 'lv_pin_lockout_until_v1';
+  static const _checklistDismissedKey = 'lv_ui_checklist_dismissed_v1';
+  static const _emergencyTipShownKey = 'lv_ui_emergency_tip_shown_v1';
 
   static const int _pinIterations = 100000;
   static final Pbkdf2 _pbkdf2 = Pbkdf2(
@@ -194,6 +196,27 @@ class KeyManager {
     await _storage.delete(key: _pinSaltName);
     await _storage.delete(key: _pinAttemptsName);
     await _storage.delete(key: _pinLockoutUntilName);
+    await _storage.delete(key: _checklistDismissedKey);
+    await _storage.delete(key: _emergencyTipShownKey);
+  }
+
+  Future<bool> isChecklistDismissed() async {
+    return (await _storage.read(key: _checklistDismissedKey)) == '1';
+  }
+
+  Future<void> setChecklistDismissed(bool dismissed) async {
+    await _storage.write(
+      key: _checklistDismissedKey,
+      value: dismissed ? '1' : '0',
+    );
+  }
+
+  Future<bool> isEmergencyTipShown() async {
+    return (await _storage.read(key: _emergencyTipShownKey)) == '1';
+  }
+
+  Future<void> setEmergencyTipShown() async {
+    await _storage.write(key: _emergencyTipShownKey, value: '1');
   }
 
   /// Toggles Android `FLAG_SECURE` to protect recent-apps preview & screenshots.

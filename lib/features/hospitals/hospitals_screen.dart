@@ -7,7 +7,9 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Offline saved hospitals directory: plain 1-line note, single CTA when empty.
 class HospitalsScreen extends ConsumerWidget {
@@ -133,7 +135,12 @@ class HospitalsScreen extends ConsumerWidget {
     final hasItems = hospitalsAsync.value?.isNotEmpty == true;
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Hospitals'),
+      appBar: const AppTopBar(
+        title: 'Hospitals',
+        actions: [
+          HelpIconButton(title: 'Hospitals', help: AppStrings.helpHospitals),
+        ],
+      ),
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add hospital',
@@ -167,7 +174,7 @@ class HospitalsScreen extends ConsumerWidget {
                     icon: Icons.local_hospital_outlined,
                     title: 'No hospitals saved yet',
                     message:
-                        'Add nearby hospitals for offline emergency access.',
+                        '${AppStrings.helpHospitals.what}\n${AppStrings.helpHospitals.add}',
                     actionLabel: 'Add hospital',
                     onAction: () => _showHospitalDialog(context, ref),
                   );

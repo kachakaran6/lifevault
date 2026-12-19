@@ -6,7 +6,9 @@ import '../../app/providers.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Saved Doctors directory: uniform layout, single CTA when empty.
 class DoctorsScreen extends ConsumerWidget {
@@ -161,7 +163,12 @@ class DoctorsScreen extends ConsumerWidget {
     final hasItems = doctorsAsync.value?.isNotEmpty == true;
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Doctors'),
+      appBar: const AppTopBar(
+        title: 'Doctors',
+        actions: [
+          HelpIconButton(title: 'Doctors', help: AppStrings.helpDoctors),
+        ],
+      ),
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add doctor',
@@ -178,7 +185,8 @@ class DoctorsScreen extends ConsumerWidget {
             return EmptyState(
               icon: Icons.medical_services_outlined,
               title: 'No doctors saved yet',
-              message: 'Add doctors and clinics for quick offline access.',
+              message:
+                  '${AppStrings.helpDoctors.what}\n${AppStrings.helpDoctors.add}',
               actionLabel: 'Add doctor',
               onAction: () => _showDoctorDialog(context, ref),
             );

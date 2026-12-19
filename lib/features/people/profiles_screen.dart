@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Saved people list: flat clean cards, single add button when empty.
 class ProfilesScreen extends ConsumerStatefulWidget {
@@ -29,6 +31,10 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
       appBar: AppTopBar(
         title: _showArchived ? 'Archived people' : 'Saved people',
         actions: [
+          const HelpIconButton(
+            title: 'Saved people',
+            help: AppStrings.helpProfiles,
+          ),
           TextButton(
             onPressed: () => setState(() => _showArchived = !_showArchived),
             child: Text(_showArchived ? 'Active' : 'Archived'),

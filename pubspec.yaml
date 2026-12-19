@@ -49,7 +49,6 @@ dependencies:
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   flutter_svg: ^2.6.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -61,6 +60,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   sqflite_common_ffi: ^2.4.8
+  flutter_launcher_icons: ^0.9.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -74,6 +74,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/logo/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -105,3 +106,25 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo/lifevault_logo.png"
+  adaptive_icon_background: "#F5F8FD"
+  adaptive_icon_foreground: "assets/logo/lifevault_logo_foreground.png"
+  adaptive_icon_monochrome: "assets/logo/lifevault_logo_monochrome.png"
+  remove_alpha_ios: true
+
+flutter_native_splash:
+  color: "#F5F8FD"
+  color_dark: "#0C1220"
+  image: "assets/logo/lifevault_logo.png"
+  image_dark: "assets/logo/lifevault_logo.png"
+  android_12:
+    color: "#F5F8FD"
+    color_dark: "#0C1220"
+    icon_background_color: "#F5F8FD"
+    icon_background_color_dark: "#0C1220"
+    image: "assets/logo/lifevault_logo_foreground.png"
+    image_dark: "assets/logo/lifevault_logo_foreground.png"

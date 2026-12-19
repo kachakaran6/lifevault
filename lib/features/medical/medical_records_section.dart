@@ -7,6 +7,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
+import '../../l10n/app_strings.dart';
 
 /// Complete medical summary section embedded inside a profile detail screen (Phase 4).
 class MedicalRecordsSection extends ConsumerWidget {
@@ -308,7 +309,10 @@ class MedicalRecordsSection extends ConsumerWidget {
               children: [
                 TextField(
                   controller: substanceCtrl,
-                  decoration: const InputDecoration(labelText: 'Substance *'),
+                  decoration: const InputDecoration(
+                    labelText: 'Substance *',
+                    helperText: AppStrings.helpAllergy,
+                  ),
                 ),
                 const SizedBox(height: AppTokens.space12),
                 TextField(

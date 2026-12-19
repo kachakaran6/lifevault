@@ -22,7 +22,9 @@ GoRouter createAppRouter({required bool onboardingCompleted}) {
     routes: [
       GoRoute(
         path: '/onboarding',
-        builder: (context, state) => const OnboardingScreen(),
+        builder: (context, state) => OnboardingScreen(
+          replay: state.uri.queryParameters['replay'] == 'true',
+        ),
       ),
       GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
       GoRoute(

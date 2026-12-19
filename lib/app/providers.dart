@@ -189,3 +189,72 @@ final vaultStorageBytesProvider = FutureProvider<int>((ref) async {
   ref.watch(dataRevisionProvider);
   return ref.watch(encryptedFileVaultProvider).getTotalVaultBytes();
 });
+
+/// Derived Getting-Started checklist state (no new DB tables).
+class GettingStartedStatus {
+  const GettingStartedStatus({
+    required this.dismissed,
+    required this.hasProfile,
+    required this.hasContact,
+    required this.hasMedicalDetails,
+    required this.hasHospital,
+    required this.hasPinLock,
+    required this.hasBackup,
+  });
+
+  final bool dismissed;
+  final bool hasProfile;
+  final bool hasContact;
+  final bool hasMedicalDetails;
+  final bool hasHospital;
+  final bool hasPinLock;
+  final bool hasBackup;
+
+  int get doneCount => [
+    hasProfile,
+    hasContact,
+    hasMedicalDetails,
+    hasHospital,
+    hasPinLock,
+    hasBackup,
+  ].where((x) => x).length;
+
+  bool get allDone => doneCount == 6;
+}
+
+final gettingStartedProvider = FutureProvider<GettingStartedStatus>((
+  ref,
+) async {
+  ref.watch(dataRevisionProvider);
+  final repo = ref.watch(repositoryProvider);
+  final keyManager = ref.watch(keyManagerProvider);
+  final dismissed = await keyManager.isChecklistDismissed();
+  final profiles = await repo.getProfiles();
+  final contacts = await repo.getAllContacts();
+  final hospitals = await repo.getHospitals();
+  final settings = await repo.getSettings();
+
+  var hasMedical = false;
+  for (final p in profiles) {
+    final allergies = await repo.getAllergies(p.id);
+    final conditions = await repo.getConditions(p.id);
+    final meds = await repo.getMedications(p.id);
+    if (allergies.isNotEmpty ||
+        conditions.isNotEmpty ||
+        meds.isNotEmpty ||
+        p.allergyStatus == AllergyStatus.confirmedNone) {
+      hasMedical = true;
+      break;
+    }
+  }
+
+  return GettingStartedStatus(
+    dismissed: dismissed,
+    hasProfile: profiles.isNotEmpty,
+    hasContact: contacts.isNotEmpty,
+    hasMedicalDetails: hasMedical,
+    hasHospital: hospitals.isNotEmpty,
+    hasPinLock: settings.appLockEnabled,
+    hasBackup: settings.lastBackupAt != null,
+  );
+});

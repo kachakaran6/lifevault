@@ -5,18 +5,68 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
+import '../../l10n/app_strings.dart';
 
-/// Simplified Home screen: hero Emergency button, calm status line,
-/// clean people cards, 6 icon+title quick-access tiles, plain footer disclaimer.
+/// Home screen: Hero Emergency button, gentle reminder chips,
+/// dismissible Getting-started checklist, Saved people, 6 Quick access tiles.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  Future<void> _openEmergencyMode(BuildContext context, WidgetRef ref) async {
+    final keyManager = ref.read(keyManagerProvider);
+    final shown = await keyManager.isEmergencyTipShown();
+    if (!shown && context.mounted) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.screenPadding,
+              AppTokens.space8,
+              AppTokens.screenPadding,
+              AppTokens.space24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  AppStrings.emergencyTipTitle,
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: AppTokens.space12),
+                Text(
+                  AppStrings.emergencyTipBody,
+                  style: Theme.of(ctx).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: AppTokens.space20),
+                PrimaryButton(
+                  label: AppStrings.emergencyTipCta,
+                  backgroundColor: AppTokens.emergencyRed,
+                  foregroundColor: Colors.white,
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await keyManager.setEmergencyTipShown();
+    }
+    if (context.mounted) {
+      context.push('/emergency');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profilesAsync = ref.watch(profilesProvider);
     final settings = ref.watch(appSettingsProvider).value;
+    final checklistAsync = ref.watch(gettingStartedProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -24,15 +74,12 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppTopBar(
         automaticallyImplyLeading: false,
         title: AppConfig.appName,
-        titleWidget: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BrandLogo(reversed: isDark, size: 30),
-            const SizedBox(width: AppTokens.space8),
-            Text(AppConfig.appName, style: theme.textTheme.titleLarge),
-          ],
-        ),
+        titleWidget: BrandLogo(horizontal: true, reversed: isDark, size: 30),
         actions: [
+          const HelpIconButton(
+            title: AppConfig.appName,
+            help: AppStrings.helpHome,
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
@@ -50,43 +97,52 @@ class HomeScreen extends ConsumerWidget {
             height: AppTokens.emergencyButtonHeight,
             backgroundColor: AppTokens.emergencyRed,
             foregroundColor: Colors.white,
-            onPressed: () => context.push('/emergency'),
+            onPressed: () => _openEmergencyMode(context, ref),
           ),
           const SizedBox(height: AppTokens.space12),
 
-          // Single calm status line with tappable backup link (no banner)
+          // Gentle, non-blocking reminder chips
           Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
+            spacing: AppTokens.space8,
+            runSpacing: AppTokens.space8,
             children: [
-              Icon(
-                Icons.lock_outline,
-                size: 16,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              Text(
-                'Encrypted on this device',
-                style: theme.textTheme.labelSmall,
-              ),
-              Text('·', style: theme.textTheme.labelSmall),
-              InkWell(
-                onTap: () => context.push('/backup'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    settings?.lastBackupAt != null
-                        ? 'Backup ${AppFormatters.formatIsoDate(settings!.lastBackupAt)}'
-                        : 'No backup yet',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                    ),
+              if (settings?.lastBackupAt == null)
+                ActionChip(
+                  avatar: Icon(
+                    Icons.backup_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
                   ),
+                  label: const Text(AppStrings.reminderNoBackup),
+                  onPressed: () => context.push('/backup'),
                 ),
-              ),
+              if (settings != null && !settings.appLockEnabled)
+                ActionChip(
+                  avatar: Icon(
+                    Icons.lock_open_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  label: const Text(AppStrings.reminderPinOff),
+                  onPressed: () => context.push('/settings'),
+                ),
             ],
           ),
+
+          // Dismissible Getting-started checklist (hidden once dismissed or all 6 done)
+          if (checklistAsync.value case final status?
+              when !status.dismissed && !status.allDone) ...[
+            const SizedBox(height: AppTokens.space16),
+            _GettingStartedCard(
+              status: status,
+              firstProfileId: profilesAsync.value?.firstOrNull?.id,
+              onDismiss: () async {
+                await ref.read(keyManagerProvider).setChecklistDismissed(true);
+                ref.read(dataRevisionProvider.notifier).bump();
+              },
+            ),
+          ],
+
           const SizedBox(height: AppTokens.space16),
 
           // Simple search row
@@ -254,8 +310,93 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppTokens.sectionGap),
 
-          // Subtle grey footer text (no yellow box)
+          // Subtle footer text
           const DisclaimerBanner(compact: true),
+        ],
+      ),
+    );
+  }
+}
+
+class _GettingStartedCard extends StatelessWidget {
+  const _GettingStartedCard({
+    required this.status,
+    required this.firstProfileId,
+    required this.onDismiss,
+  });
+
+  final GettingStartedStatus status;
+  final String? firstProfileId;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppStrings.checklistTitle,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                '${status.doneCount} of 6 done',
+                style: theme.textTheme.labelSmall,
+              ),
+              TextButton(
+                onPressed: onDismiss,
+                child: const Text(AppStrings.checklistDismiss),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.space4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: status.doneCount / 6,
+              minHeight: 6,
+            ),
+          ),
+          const SizedBox(height: AppTokens.space8),
+          ChecklistTile(
+            title: '1. Create your first profile',
+            done: status.hasProfile,
+            onTap: () => context.push('/profiles/new'),
+          ),
+          ChecklistTile(
+            title: '2. Add an emergency contact',
+            done: status.hasContact,
+            onTap: () => context.push('/contacts'),
+          ),
+          ChecklistTile(
+            title: '3. Add allergies, conditions and medicines',
+            done: status.hasMedicalDetails,
+            onTap: () => context.push(
+              firstProfileId != null
+                  ? '/profiles/$firstProfileId'
+                  : '/profiles/new',
+            ),
+          ),
+          ChecklistTile(
+            title: '4. Save a preferred hospital',
+            done: status.hasHospital,
+            onTap: () => context.push('/hospitals'),
+          ),
+          ChecklistTile(
+            title: '5. Turn on PIN lock',
+            done: status.hasPinLock,
+            onTap: () => context.push('/settings'),
+          ),
+          ChecklistTile(
+            title: '6. Create an encrypted backup',
+            done: status.hasBackup,
+            onTap: () => context.push('/backup'),
+          ),
         ],
       ),
     );
