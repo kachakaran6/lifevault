@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../domain/entities/entities.dart';
 
-/// Home screen: Emergency Mode above the fold, profiles, quick links, calm local indicator.
+/// Simplified Home screen: hero Emergency button, calm status line,
+/// clean people cards, 6 icon+title quick-access tiles, plain footer disclaimer.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -20,110 +21,132 @@ class HomeScreen extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: BrandLogo(horizontal: true, reversed: isDark, size: 30),
+      appBar: AppTopBar(
+        automaticallyImplyLeading: false,
+        title: AppConfig.appName,
+        titleWidget: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BrandLogo(reversed: isDark, size: 30),
+            const SizedBox(width: AppTokens.space8),
+            Text(AppConfig.appName, style: theme.textTheme.titleLarge),
+          ],
+        ),
         actions: [
           IconButton(
-            tooltip: 'Offline search',
-            icon: const Icon(Icons.search),
-            onPressed: () => context.push('/search'),
-          ),
-          IconButton(
-            tooltip: 'Settings & Backup',
+            tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.push('/settings'),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(AppTokens.gutter),
+        padding: const EdgeInsets.all(AppTokens.screenPadding),
         children: [
-          // Prominent Emergency Mode CTA above the fold
-          SizedBox(
+          // Hero 72dp red Emergency Mode CTA
+          PrimaryButton(
+            label: 'EMERGENCY MODE',
+            icon: Icons.emergency_outlined,
             height: AppTokens.emergencyButtonHeight,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTokens.emergencyRed,
-                foregroundColor: Colors.white,
-                textStyle: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              onPressed: () => context.push('/emergency'),
-              icon: const Icon(Icons.emergency_outlined, size: 26),
-              label: const Text('EMERGENCY MODE'),
-            ),
+            backgroundColor: AppTokens.emergencyRed,
+            foregroundColor: Colors.white,
+            onPressed: () => context.push('/emergency'),
           ),
           const SizedBox(height: AppTokens.space12),
 
-          // Calm local-storage status indicator
-          Row(
+          // Single calm status line with tappable backup link (no banner)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
             children: [
               Icon(
                 Icons.lock_outline,
                 size: 16,
-                color: theme.colorScheme.primary,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: AppTokens.space4),
-              Expanded(
-                child: Text(
-                  settings?.lastBackupAt != null
-                      ? 'Stored encrypted on device • Last backup ${AppFormatters.formatIsoDate(settings!.lastBackupAt)}'
-                      : 'Stored encrypted on device • No backup yet',
-                  style: theme.textTheme.labelSmall,
+              Text(
+                'Encrypted on this device',
+                style: theme.textTheme.labelSmall,
+              ),
+              Text('·', style: theme.textTheme.labelSmall),
+              InkWell(
+                onTap: () => context.push('/backup'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    settings?.lastBackupAt != null
+                        ? 'Backup ${AppFormatters.formatIsoDate(settings!.lastBackupAt)}'
+                        : 'No backup yet',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.space24),
+          const SizedBox(height: AppTokens.space16),
+
+          // Simple search row
+          InfoCard(
+            onTap: () => context.push('/search'),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.space16,
+              vertical: AppTokens.space12,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search,
+                  size: 22,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Text(
+                    'Search offline',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppTokens.sectionGap),
 
           // Saved people section
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Saved people', style: theme.textTheme.titleLarge),
-              TextButton.icon(
-                onPressed: () => context.push('/profiles/new'),
-                icon: const Icon(Icons.person_add_outlined, size: 18),
-                label: const Text('Add'),
-              ),
-            ],
+          SectionHeader(
+            title: 'Saved people',
+            actionLabel: profilesAsync.value?.isNotEmpty == true ? 'Add' : null,
+            onAction: () => context.push('/profiles/new'),
           ),
-          const SizedBox(height: AppTokens.space8),
+          const SizedBox(height: AppTokens.space12),
           profilesAsync.when(
-            loading: () =>
-                const LoadingStateView(message: 'Loading profiles...'),
+            loading: () => const LoadingStateView(message: 'Loading...'),
             error: (_, _) =>
-                const ErrorStateView(message: 'Could not load saved profiles.'),
+                const ErrorStateView(message: 'Could not load saved people.'),
             data: (profiles) {
               if (profiles.isEmpty) {
-                return SectionCard(
-                  onTap: () => context.push('/profiles/new'),
-                  child: Row(
+                return InfoCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.person_add_outlined,
-                        size: 32,
-                        color: theme.colorScheme.primary,
+                      Text(
+                        'Add your first person',
+                        style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(width: AppTokens.space12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Create your first profile',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            Text(
-                              'Add yourself or an authorised family member to get started.',
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: AppTokens.space4),
+                      Text(
+                        'Save medical details for yourself or a family member.',
+                        style: theme.textTheme.bodyMedium,
                       ),
-                      const Icon(Icons.chevron_right),
+                      const SizedBox(height: AppTokens.space16),
+                      PrimaryButton(
+                        label: 'Add person',
+                        icon: Icons.person_add_outlined,
+                        onPressed: () => context.push('/profiles/new'),
+                      ),
                     ],
                   ),
                 );
@@ -132,16 +155,20 @@ class HomeScreen extends ConsumerWidget {
               return Column(
                 children: profiles.map((p) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: AppTokens.space12),
-                    child: SectionCard(
+                    padding: const EdgeInsets.only(bottom: AppTokens.cardGap),
+                    child: ListCard(
                       onTap: () => context.push('/profiles/${p.id}'),
                       child: Row(
                         children: [
                           CircleAvatar(
+                            radius: 24,
                             backgroundColor: theme.colorScheme.primaryContainer,
                             child: Text(
-                              p.name.trim()[0].toUpperCase(),
+                              p.name.trim().isNotEmpty
+                                  ? p.name.trim()[0].toUpperCase()
+                                  : '?',
                               style: TextStyle(
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 color: theme.colorScheme.onPrimaryContainer,
                               ),
@@ -155,29 +182,22 @@ class HomeScreen extends ConsumerWidget {
                                 Text(
                                   p.name,
                                   style: theme.textTheme.titleMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
-                                  [
-                                    p.isBloodGroupKnown
-                                        ? p.bloodGroup
-                                        : 'Blood: Unknown',
-                                    if (p.allergyStatus ==
-                                        AllergyStatus.unknown)
-                                      'Allergies not set',
-                                    'Updated ${AppFormatters.formatIsoDate(p.updatedAt)}',
-                                  ].join(' • '),
-                                  style: theme.textTheme.bodyMedium,
+                                  p.relationship ?? 'Saved profile',
+                                  style: theme.textTheme.labelSmall,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Open Emergency Mode for ${p.name}',
-                            icon: const Icon(
-                              Icons.emergency_outlined,
-                              color: AppTokens.emergencyRed,
-                            ),
-                            onPressed: () => context.push('/emergency/${p.id}'),
+                          Icon(
+                            Icons.chevron_right,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -187,97 +207,55 @@ class HomeScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: AppTokens.space24),
+          const SizedBox(height: AppTokens.sectionGap),
 
-          // Quick Links Grid
-          Text('Quick access', style: theme.textTheme.titleLarge),
+          // Quick access — 2x3 equal tiles with icon + title ONLY
+          const SectionHeader(title: 'Quick access'),
           const SizedBox(height: AppTokens.space12),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: AppTokens.space12,
-            crossAxisSpacing: AppTokens.space12,
-            childAspectRatio: 1.55,
+            mainAxisSpacing: AppTokens.cardGap,
+            crossAxisSpacing: AppTokens.cardGap,
+            childAspectRatio: 1.45,
             children: [
-              _QuickLinkCard(
+              TileButton(
                 icon: Icons.folder_outlined,
-                label: 'Documents',
-                subtitle: 'Encrypted vault',
+                title: 'Documents',
                 onTap: () => context.push('/documents'),
               ),
-              _QuickLinkCard(
+              TileButton(
                 icon: Icons.contact_phone_outlined,
-                label: 'Contacts',
-                subtitle: 'Call & SMS handoff',
+                title: 'Contacts',
                 onTap: () => context.push('/contacts'),
               ),
-              _QuickLinkCard(
+              TileButton(
                 icon: Icons.medical_services_outlined,
-                label: 'Doctors',
-                subtitle: 'Saved clinics',
+                title: 'Doctors',
                 onTap: () => context.push('/doctors'),
               ),
-              _QuickLinkCard(
+              TileButton(
                 icon: Icons.local_hospital_outlined,
-                label: 'Hospitals',
-                subtitle: 'Offline directory',
+                title: 'Hospitals',
                 onTap: () => context.push('/hospitals'),
               ),
-              _QuickLinkCard(
+              TileButton(
                 icon: Icons.health_and_safety_outlined,
-                label: 'Insurance',
-                subtitle: 'Policies & helplines',
+                title: 'Insurance',
                 onTap: () => context.push('/insurance'),
               ),
-              _QuickLinkCard(
+              TileButton(
                 icon: Icons.backup_outlined,
-                label: 'Backup',
-                subtitle: 'Encrypted export',
+                title: 'Backup',
                 onTap: () => context.push('/backup'),
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.space24),
+          const SizedBox(height: AppTokens.sectionGap),
+
+          // Subtle grey footer text (no yellow box)
           const DisclaimerBanner(compact: true),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickLinkCard extends StatelessWidget {
-  const _QuickLinkCard({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SectionCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(AppTokens.space12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 24, color: theme.colorScheme.primary),
-          const SizedBox(height: AppTokens.space8),
-          Text(label, style: theme.textTheme.titleMedium),
-          Text(
-            subtitle,
-            style: theme.textTheme.labelSmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
         ],
       ),
     );

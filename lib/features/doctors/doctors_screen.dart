@@ -8,7 +8,7 @@ import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// Saved Doctors CRUD with profile links, primary flag, and call/map handoffs.
+/// Saved Doctors directory: uniform layout, single CTA when empty.
 class DoctorsScreen extends ConsumerWidget {
   const DoctorsScreen({super.key});
   static const _uuid = Uuid();
@@ -158,24 +158,27 @@ class DoctorsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final doctorsAsync = ref.watch(doctorsProvider);
+    final hasItems = doctorsAsync.value?.isNotEmpty == true;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Doctors')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showDoctorDialog(context, ref),
-        icon: const Icon(Icons.add),
-        label: const Text('Add doctor'),
-      ),
+      appBar: const AppTopBar(title: 'Doctors'),
+      floatingActionButton: hasItems
+          ? FloatingActionButton(
+              tooltip: 'Add doctor',
+              onPressed: () => _showDoctorDialog(context, ref),
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: doctorsAsync.when(
         loading: () => const LoadingStateView(),
         error: (_, _) =>
             const ErrorStateView(message: 'Could not load doctors.'),
         data: (doctors) {
           if (doctors.isEmpty) {
-            return EmptyStateView(
+            return EmptyState(
               icon: Icons.medical_services_outlined,
               title: 'No doctors saved yet',
-              message:
-                  'Save your family’s doctors and clinics for quick offline reference.',
+              message: 'Add doctors and clinics for quick offline access.',
               actionLabel: 'Add doctor',
               onAction: () => _showDoctorDialog(context, ref),
             );
@@ -183,17 +186,17 @@ class DoctorsScreen extends ConsumerWidget {
 
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               AppTokens.space16,
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               96,
             ),
             itemCount: doctors.length,
             separatorBuilder: (_, _) =>
-                const SizedBox(height: AppTokens.space12),
+                const SizedBox(height: AppTokens.cardGap),
             itemBuilder: (ctx, i) {
               final d = doctors[i];
-              return SectionCard(
+              return ListCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -207,31 +210,31 @@ class DoctorsScreen extends ConsumerWidget {
                                 d.name,
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
-                              Text(
-                                [
-                                  if (d.specialty != null) d.specialty!,
-                                  if (d.clinic != null) d.clinic!,
-                                ].join(' • '),
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
+                              if (d.specialty != null || d.clinic != null)
+                                Text(
+                                  [
+                                    if (d.specialty != null) d.specialty!,
+                                    if (d.clinic != null) d.clinic!,
+                                  ].join(' · '),
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
                             ],
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Edit doctor',
+                          tooltip: 'Edit',
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () =>
                               _showDoctorDialog(context, ref, existing: d),
                         ),
                         IconButton(
-                          tooltip: 'Delete doctor',
+                          tooltip: 'Delete',
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () async {
                             final ok = await showConfirmDestructiveDialog(
                               context,
                               title: 'Delete ${d.name}?',
-                              message:
-                                  'Remove this doctor from your directory?',
+                              message: 'Remove this doctor?',
                             );
                             if (ok) {
                               await ref
@@ -245,46 +248,60 @@ class DoctorsScreen extends ConsumerWidget {
                     ),
                     if (d.phone != null) ...[
                       const SizedBox(height: AppTokens.space4),
-                      SelectableText(d.phone!),
-                    ],
-                    if (d.address != null) ...[
-                      const SizedBox(height: AppTokens.space4),
-                      Text(
-                        d.address!,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      SelectableText(
+                        d.phone!,
+                        style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     ],
-                    const SizedBox(height: AppTokens.space12),
-                    Wrap(
-                      spacing: AppTokens.space8,
-                      children: [
-                        if (d.phone != null)
-                          FilledButton.tonalIcon(
-                            onPressed: () async {
-                              final res = await OsHandoff.dialPhone(d.phone!);
-                              if (context.mounted) {
-                                OsHandoff.showResultSnackBar(context, res);
-                              }
-                            },
-                            icon: const Icon(Icons.call_outlined, size: 18),
-                            label: const Text('Call'),
-                          ),
-                        if (d.address != null)
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              final res = await OsHandoff.openMaps(
-                                label: d.clinic ?? d.name,
-                                address: d.address,
-                              );
-                              if (context.mounted) {
-                                OsHandoff.showResultSnackBar(context, res);
-                              }
-                            },
-                            icon: const Icon(Icons.map_outlined, size: 18),
-                            label: const Text('Maps'),
-                          ),
-                      ],
-                    ),
+                    if (d.address != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        d.address!,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                    if (d.phone != null || d.address != null) ...[
+                      const SizedBox(height: AppTokens.space12),
+                      Row(
+                        children: [
+                          if (d.phone != null)
+                            Expanded(
+                              child: PrimaryButton(
+                                label: 'Call',
+                                icon: Icons.call_outlined,
+                                height: AppTokens.minTouchTarget,
+                                onPressed: () async {
+                                  final res = await OsHandoff.dialPhone(
+                                    d.phone!,
+                                  );
+                                  if (context.mounted) {
+                                    OsHandoff.showResultSnackBar(context, res);
+                                  }
+                                },
+                              ),
+                            ),
+                          if (d.phone != null && d.address != null)
+                            const SizedBox(width: AppTokens.space8),
+                          if (d.address != null)
+                            Expanded(
+                              child: SecondaryButton(
+                                label: 'Maps',
+                                icon: Icons.map_outlined,
+                                height: AppTokens.minTouchTarget,
+                                onPressed: () async {
+                                  final res = await OsHandoff.openMaps(
+                                    label: d.clinic ?? d.name,
+                                    address: d.address,
+                                  );
+                                  if (context.mounted) {
+                                    OsHandoff.showResultSnackBar(context, res);
+                                  }
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               );

@@ -9,7 +9,10 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 
-/// Settings screen: themes, 5 accent palettes, app lock, privacy, backup, delete-all.
+/// Clean Settings screen grouped into 3 simple cards:
+/// Appearance (non-wrapping 3-segment theme + 5 ringed colour dots),
+/// Security (clear high-contrast switches),
+/// Backup & storage (2 plain rows with chevrons).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -27,8 +30,7 @@ class SettingsScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Choose a 4 to 6 digit PIN. Because LifeVault is offline-only, '
-                'a forgotten PIN cannot be reset remotely.',
+                'Choose a 4 to 6 digit PIN. A forgotten PIN cannot be reset remotely.',
               ),
               const SizedBox(height: AppTokens.space12),
               TextField(
@@ -56,7 +58,10 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: AppTokens.space8),
                 Text(
                   error!,
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(ctx).colorScheme.error,
+                  ),
                 ),
               ],
             ],
@@ -94,7 +99,7 @@ class SettingsScreen extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('App lock enabled.')));
+      ).showSnackBar(const SnackBar(content: Text('PIN app lock enabled.')));
     }
   }
 
@@ -103,10 +108,9 @@ class SettingsScreen extends ConsumerWidget {
       context,
       title: 'Delete all local data?',
       message:
-          'This permanently erases ALL profiles, medical records, encrypted documents, '
-          'contacts, doctors, hospitals, insurance policies, PIN, and local encryption keys '
-          'from this device.\n\nThis cannot be undone unless you have an encrypted backup.',
-      confirmLabel: 'Erase everything',
+          'This permanently erases all profiles, medical records, documents, '
+          'contacts, doctors, hospitals, insurance policies, PIN, and keys.',
+      confirmLabel: 'Delete everything',
     );
     if (!confirmed) return;
 
@@ -123,9 +127,10 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(appSettingsProvider);
     final vaultBytes = ref.watch(vaultStorageBytesProvider).value ?? 0;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings & Backup')),
+      appBar: const AppTopBar(title: 'Settings'),
       body: settingsAsync.when(
         loading: () => const LoadingStateView(),
         error: (_, _) =>
@@ -135,89 +140,99 @@ class SettingsScreen extends ConsumerWidget {
           final currentAccent = AppAccentId.fromId(settings.accentId);
 
           return ListView(
-            padding: const EdgeInsets.all(AppTokens.gutter),
+            padding: const EdgeInsets.all(AppTokens.screenPadding),
             children: [
-              // Appearance: Light / Dark / System + 5 Accents
-              SectionCard(
+              // 1. APPEARANCE
+              InfoCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Appearance',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    Text('Appearance', style: theme.textTheme.titleMedium),
                     const SizedBox(height: AppTokens.space12),
-                    SegmentedButton<AppThemePreference>(
-                      segments: AppThemePreference.values
-                          .map(
-                            (m) =>
-                                ButtonSegment(value: m, label: Text(m.label)),
-                          )
-                          .toList(),
-                      selected: {currentTheme},
-                      onSelectionChanged: (sel) async {
+                    // 3 equal-width segments that NEVER wrap or break
+                    _ThemeModeSelector(
+                      selected: currentTheme,
+                      onChanged: (pref) async {
                         await ref
                             .read(appSettingsProvider.notifier)
                             .updateSettings(
-                              settings.copyWith(themeMode: sel.first.id),
+                              settings.copyWith(themeMode: pref.id),
                             );
                       },
                     ),
-                    const SizedBox(height: AppTokens.space16),
-                    Text(
-                      'Accent palette',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppTokens.space8),
-                    Wrap(
-                      spacing: AppTokens.space8,
-                      runSpacing: AppTokens.space8,
+                    const SizedBox(height: AppTokens.space20),
+                    Text('Accent colour', style: theme.textTheme.labelSmall),
+                    const SizedBox(height: AppTokens.space12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: AppAccentId.values.map((accent) {
-                        final selected = accent == currentAccent;
-                        return ChoiceChip(
-                          selected: selected,
-                          avatar: CircleAvatar(
-                            backgroundColor: accent.lightPrimary,
-                            radius: 8,
+                        final isSelected = accent == currentAccent;
+                        final dotColor = theme.brightness == Brightness.dark
+                            ? accent.darkPrimary
+                            : accent.lightPrimary;
+                        return Semantics(
+                          label: '${accent.label} accent colour',
+                          selected: isSelected,
+                          button: true,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(28),
+                            onTap: () async {
+                              await ref
+                                  .read(appSettingsProvider.notifier)
+                                  .updateSettings(
+                                    settings.copyWith(accentId: accent.id),
+                                  );
+                            },
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: isSelected
+                                    ? Border.all(color: dotColor, width: 2.5)
+                                    : null,
+                              ),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: dotColor,
+                                ),
+                                child: isSelected
+                                    ? Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color:
+                                            theme.brightness == Brightness.dark
+                                            ? const Color(0xFF0C1220)
+                                            : Colors.white,
+                                      )
+                                    : null,
+                              ),
+                            ),
                           ),
-                          label: Text(accent.label),
-                          onSelected: (_) async {
-                            await ref
-                                .read(appSettingsProvider.notifier)
-                                .updateSettings(
-                                  settings.copyWith(accentId: accent.id),
-                                );
-                          },
                         );
                       }).toList(),
-                    ),
-                    const SizedBox(height: AppTokens.space8),
-                    Text(
-                      'Emergency Mode always uses fixed high-contrast colours.',
-                      style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppTokens.space16),
+              const SizedBox(height: AppTokens.cardGap),
 
-              // Security & App Lock
-              SectionCard(
+              // 2. SECURITY
+              InfoCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Security & app lock',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('PIN app lock'),
-                      subtitle: const Text(
-                        'Require PIN when opening or resuming LifeVault',
-                      ),
-                      value: settings.appLockEnabled,
-                      onChanged: (enabled) async {
+                    Text('Security', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppTokens.space4),
+                    SettingRow(
+                      title: 'PIN app lock',
+                      subtitle: 'Require PIN to open LifeVault',
+                      switchValue: settings.appLockEnabled,
+                      onSwitchChanged: (enabled) async {
                         if (enabled) {
                           await _setupOrChangePin(context, ref);
                         } else {
@@ -234,18 +249,19 @@ class SettingsScreen extends ConsumerWidget {
                       },
                     ),
                     if (settings.appLockEnabled) ...[
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.pin_outlined),
-                        title: const Text('Change PIN'),
+                      const Divider(),
+                      SettingRow(
+                        title: 'Change PIN',
+                        subtitle: 'Update your 4 to 6 digit lock PIN',
+                        showChevron: true,
                         onTap: () => _setupOrChangePin(context, ref),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Biometric unlock'),
-                        subtitle: const Text('PIN always remains as fallback'),
-                        value: settings.biometricEnabled,
-                        onChanged: (bio) async {
+                      const Divider(),
+                      SettingRow(
+                        title: 'Biometric unlock',
+                        subtitle: 'PIN always remains as fallback',
+                        switchValue: settings.biometricEnabled,
+                        onSwitchChanged: (bio) async {
                           await ref
                               .read(appSettingsProvider.notifier)
                               .updateSettings(
@@ -254,14 +270,12 @@ class SettingsScreen extends ConsumerWidget {
                         },
                       ),
                     ],
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Hide screen in recents'),
-                      subtitle: const Text(
-                        'Blocks screenshots and recent-apps preview (FLAG_SECURE)',
-                      ),
-                      value: settings.secureScreenEnabled,
-                      onChanged: (secure) async {
+                    const Divider(),
+                    SettingRow(
+                      title: 'Hide screen in recents',
+                      subtitle: 'Blocks screenshots & previews',
+                      switchValue: settings.secureScreenEnabled,
+                      onSwitchChanged: (secure) async {
                         await ref
                             .read(keyManagerProvider)
                             .setSecureScreenEnabled(secure);
@@ -275,88 +289,116 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppTokens.space16),
+              const SizedBox(height: AppTokens.cardGap),
 
-              // Backup & Storage
-              SectionCard(
+              // 3. BACKUP & STORAGE
+              InfoCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Backup & storage',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium,
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.backup_outlined),
-                      title: const Text('Encrypted backup & restore'),
-                      subtitle: Text(
-                        settings.lastBackupAt != null
-                            ? 'Last backup: ${AppFormatters.formatIsoDate(settings.lastBackupAt)}'
-                            : 'No backup created yet',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
+                    const SizedBox(height: AppTokens.space4),
+                    SettingRow(
+                      title: 'Encrypted backup & restore',
+                      subtitle: settings.lastBackupAt != null
+                          ? 'Last backup: ${AppFormatters.formatIsoDate(settings.lastBackupAt)}'
+                          : 'No backup yet',
+                      showChevron: true,
                       onTap: () => context.push('/backup'),
                     ),
                     const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.storage_outlined),
-                      title: const Text('Encrypted document vault'),
-                      subtitle: Text(AppFormatters.formatBytes(vaultBytes)),
+                    SettingRow(
+                      title: 'Document vault storage',
+                      subtitle: AppFormatters.formatBytes(vaultBytes),
+                      showChevron: true,
+                      onTap: () => context.push('/documents'),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: AppTokens.space16),
-
-              // Privacy & Disclaimer
-              const DisclaimerBanner(text: AppConfig.medicalDisclaimer),
-              const SizedBox(height: AppTokens.space16),
-
-              // Danger zone
-              SectionCard(
-                borderColor: AppTokens.emergencyRed,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Danger zone',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppTokens.emergencyRed,
-                      ),
-                    ),
-                    const SizedBox(height: AppTokens.space8),
-                    const Text(
-                      'Permanently erase all records, encrypted files, and local keys from this device.',
-                    ),
-                    const SizedBox(height: AppTokens.space12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTokens.emergencyRed,
-                          side: const BorderSide(color: AppTokens.emergencyRed),
-                        ),
-                        onPressed: () => _deleteAllLocalData(context, ref),
-                        icon: const Icon(Icons.delete_forever_outlined),
-                        label: const Text('Delete all local data'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppTokens.space16),
-              Center(
-                child: Text(
-                  '${AppConfig.appName} v1.0.0 (${AppConfig.applicationId})',
-                  style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
               const SizedBox(height: AppTokens.space24),
+
+              // Danger action kept clearly separate
+              SecondaryButton(
+                label: 'Delete all local data',
+                icon: Icons.delete_forever_outlined,
+                foregroundColor: AppTokens.emergencyRed,
+                borderColor: AppTokens.emergencyRed,
+                onPressed: () => _deleteAllLocalData(context, ref),
+              ),
+              const SizedBox(height: AppTokens.space16),
+
+              const DisclaimerBanner(compact: true),
+              const SizedBox(height: AppTokens.space8),
+              Center(
+                child: Text(
+                  '${AppConfig.appName} v1.0.0',
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
+              const SizedBox(height: AppTokens.space16),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Custom 3-equal-width theme segmented control — NEVER wraps "System".
+class _ThemeModeSelector extends StatelessWidget {
+  const _ThemeModeSelector({required this.selected, required this.onChanged});
+
+  final AppThemePreference selected;
+  final ValueChanged<AppThemePreference> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        border: Border.all(color: scheme.outline, width: 1),
+      ),
+      child: Row(
+        children: AppThemePreference.values.map((mode) {
+          final active = mode == selected;
+          return Expanded(
+            child: Semantics(
+              button: true,
+              selected: active,
+              label: '${mode.label} theme',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                onTap: () => onChanged(mode),
+                child: Container(
+                  height: AppTokens.minTouchTarget - 4,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active ? scheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                  ),
+                  child: Text(
+                    mode.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: active ? scheme.onPrimary : scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }

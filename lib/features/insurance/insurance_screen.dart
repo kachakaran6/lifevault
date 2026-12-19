@@ -9,7 +9,7 @@ import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// Insurance policies CRUD with masked policy numbers and helpline handoffs (PRD §Insurance).
+/// Insurance policies directory: plain 1-line note, masked numbers, single CTA when empty.
 class InsuranceScreen extends ConsumerWidget {
   const InsuranceScreen({super.key, this.initialPersonId});
 
@@ -23,9 +23,9 @@ class InsuranceScreen extends ConsumerWidget {
   }) async {
     final profiles = ref.read(profilesProvider).value ?? [];
     if (profiles.isEmpty && existing == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create a person profile first.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Add a person first.')));
       return;
     }
 
@@ -50,9 +50,7 @@ class InsuranceScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text(
-            existing == null ? 'Add insurance policy' : 'Edit policy',
-          ),
+          title: Text(existing == null ? 'Add policy' : 'Edit policy'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -105,9 +103,7 @@ class InsuranceScreen extends ConsumerWidget {
                 const SizedBox(height: AppTokens.space12),
                 TextField(
                   controller: tpaCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'TPA (optional)',
-                  ),
+                  decoration: const InputDecoration(labelText: 'TPA'),
                 ),
                 const SizedBox(height: AppTokens.space12),
                 TextField(
@@ -198,28 +194,30 @@ class InsuranceScreen extends ConsumerWidget {
         : ref.watch(insuranceProvider);
     final profiles = ref.watch(profilesProvider).value ?? [];
     final profileMap = {for (final p in profiles) p.id: p.name};
+    final hasItems = policiesAsync.value?.isNotEmpty == true;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Insurance')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showPolicyDialog(context, ref),
-        icon: const Icon(Icons.add),
-        label: const Text('Add policy'),
-      ),
+      appBar: const AppTopBar(title: 'Insurance'),
+      floatingActionButton: hasItems
+          ? FloatingActionButton(
+              tooltip: 'Add policy',
+              onPressed: () => _showPolicyDialog(context, ref),
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppTokens.gutter,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.screenPadding,
               AppTokens.space12,
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               0,
             ),
-            child: DisclaimerBanner(
-              compact: true,
-              text:
-                  'Policy numbers are masked by default. Stored details do not '
-                  'guarantee network status or claim acceptance.',
+            child: Text(
+              'Policy numbers stay masked until you tap Reveal.',
+              style: Theme.of(context).textTheme.labelSmall,
             ),
           ),
           Expanded(
@@ -230,11 +228,11 @@ class InsuranceScreen extends ConsumerWidget {
               ),
               data: (policies) {
                 if (policies.isEmpty) {
-                  return EmptyStateView(
+                  return EmptyState(
                     icon: Icons.health_and_safety_outlined,
-                    title: 'No insurance policies yet',
+                    title: 'No policies saved yet',
                     message:
-                        'Add health insurance policies, helplines, and expiry dates for quick access.',
+                        'Store policy numbers and claim helplines offline.',
                     actionLabel: 'Add policy',
                     onAction: () => _showPolicyDialog(context, ref),
                   );
@@ -242,17 +240,18 @@ class InsuranceScreen extends ConsumerWidget {
 
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(
-                    AppTokens.gutter,
+                    AppTokens.screenPadding,
                     AppTokens.space16,
-                    AppTokens.gutter,
+                    AppTokens.screenPadding,
                     96,
                   ),
                   itemCount: policies.length,
                   separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppTokens.space12),
+                      const SizedBox(height: AppTokens.cardGap),
                   itemBuilder: (ctx, i) {
                     final pol = policies[i];
-                    return SectionCard(
+                    final phone = pol.cashlessHelpline ?? pol.helplinePhone;
+                    return ListCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -273,13 +272,13 @@ class InsuranceScreen extends ConsumerWidget {
                                           'Saved profile',
                                       style: Theme.of(
                                         context,
-                                      ).textTheme.bodyMedium,
+                                      ).textTheme.labelSmall,
                                     ),
                                   ],
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Edit policy',
+                                tooltip: 'Edit',
                                 icon: const Icon(Icons.edit_outlined),
                                 onPressed: () => _showPolicyDialog(
                                   context,
@@ -288,13 +287,13 @@ class InsuranceScreen extends ConsumerWidget {
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Delete policy',
+                                tooltip: 'Delete',
                                 icon: const Icon(Icons.delete_outline),
                                 onPressed: () async {
                                   final ok = await showConfirmDestructiveDialog(
                                     context,
                                     title: 'Delete ${pol.provider}?',
-                                    message: 'Remove this insurance policy?',
+                                    message: 'Remove this policy?',
                                   );
                                   if (ok) {
                                     await ref
@@ -319,58 +318,26 @@ class InsuranceScreen extends ConsumerWidget {
                           const SizedBox(height: AppTokens.space4),
                           Text(
                             [
-                              if (pol.coverageAmount != null)
-                                'Cover: ${pol.coverageAmount}',
                               if (pol.expiryDate != null)
-                                'Expires: ${pol.expiryDate}',
-                              'Updated: ${AppFormatters.formatIsoDate(pol.lastVerifiedAt)}',
-                            ].join(' • '),
-                            style: Theme.of(context).textTheme.bodyMedium,
+                                'Expires ${pol.expiryDate}',
+                              'Updated ${AppFormatters.formatIsoDate(pol.lastVerifiedAt)}',
+                            ].join(' · '),
+                            style: Theme.of(context).textTheme.labelSmall,
                           ),
-                          const SizedBox(height: AppTokens.space12),
-                          Wrap(
-                            spacing: AppTokens.space8,
-                            children: [
-                              if (pol.cashlessHelpline != null)
-                                FilledButton.tonalIcon(
-                                  onPressed: () async {
-                                    final res = await OsHandoff.dialPhone(
-                                      pol.cashlessHelpline!,
-                                    );
-                                    if (context.mounted) {
-                                      OsHandoff.showResultSnackBar(
-                                        context,
-                                        res,
-                                      );
-                                    }
-                                  },
-                                  icon: const Icon(
-                                    Icons.call_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Cashless helpline'),
-                                ),
-                              if (pol.helplinePhone != null)
-                                OutlinedButton.icon(
-                                  onPressed: () async {
-                                    final res = await OsHandoff.dialPhone(
-                                      pol.helplinePhone!,
-                                    );
-                                    if (context.mounted) {
-                                      OsHandoff.showResultSnackBar(
-                                        context,
-                                        res,
-                                      );
-                                    }
-                                  },
-                                  icon: const Icon(
-                                    Icons.call_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Helpline'),
-                                ),
-                            ],
-                          ),
+                          if (phone != null) ...[
+                            const SizedBox(height: AppTokens.space12),
+                            PrimaryButton(
+                              label: 'Call helpline',
+                              icon: Icons.call_outlined,
+                              height: AppTokens.minTouchTarget,
+                              onPressed: () async {
+                                final res = await OsHandoff.dialPhone(phone);
+                                if (context.mounted) {
+                                  OsHandoff.showResultSnackBar(context, res);
+                                }
+                              },
+                            ),
+                          ],
                         ],
                       ),
                     );

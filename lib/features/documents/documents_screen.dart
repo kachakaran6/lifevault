@@ -13,7 +13,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// Encrypted Medical Document Vault (PRD §Medical document vault).
+/// Encrypted Medical Document Vault: scrollable chips, single CTA when empty.
 class DocumentsScreen extends ConsumerStatefulWidget {
   const DocumentsScreen({super.key, this.initialPersonId});
 
@@ -40,7 +40,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     if (profiles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Create a person profile before importing documents.'),
+          content: Text('Add a person first before importing documents.'),
         ),
       );
       return;
@@ -58,9 +58,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Unsupported file type. Choose a PDF, JPG, JPEG, or PNG file.',
-            ),
+            content: Text('Unsupported file. Choose a PDF, JPG, JPEG, or PNG.'),
           ),
         );
       }
@@ -78,11 +76,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     if (bytes.length > AppConfig.maxDocumentBytes) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'File exceeds the 15 MB limit. Choose a smaller file.',
-            ),
-          ),
+          const SnackBar(content: Text('File exceeds the 15 MB limit.')),
         );
       }
       return;
@@ -113,9 +107,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       ref.read(dataRevisionProvider.notifier).bump();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Document encrypted and saved locally.'),
-          ),
+          const SnackBar(content: Text('Document saved securely on device.')),
         );
       }
     } on AppFailure catch (e) {
@@ -199,7 +191,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 TextField(
                   controller: dateCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Document date (YYYY-MM-DD, optional)',
+                    labelText: 'Document date (YYYY-MM-DD)',
                   ),
                 ),
                 const SizedBox(height: AppTokens.space12),
@@ -221,7 +213,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 if (titleCtrl.text.trim().isEmpty) return;
                 Navigator.of(ctx).pop(true);
               },
-              child: Text(isEdit ? 'Update' : 'Encrypt & save'),
+              child: Text(isEdit ? 'Update' : 'Save'),
             ),
           ],
         ),
@@ -251,8 +243,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           context: context,
           builder: (ctx) => Dialog.fullscreen(
             child: Scaffold(
-              appBar: AppBar(
-                title: Text(doc.title),
+              appBar: AppTopBar(
+                title: doc.title,
                 actions: [
                   IconButton(
                     tooltip: 'Export / share',
@@ -268,7 +260,6 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           ),
         );
       } else {
-        // Export temporarily to cache for OS PDF viewer handoff (with explicit confirmation).
         final exportFile = await vault.writeTemporaryExportFile(
           documentId: doc.id,
           blobId: doc.blobId,
@@ -321,51 +312,64 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     final profileMap = {for (final p in profiles) p.id: p.name};
     final vaultBytes = ref.watch(vaultStorageBytesProvider).value ?? 0;
 
+    final filteredDocs = (docsAsync.value ?? []).where((d) {
+      if (_selectedPersonId != null && d.personId != _selectedPersonId) {
+        return false;
+      }
+      if (_selectedCategory != null && d.category != _selectedCategory) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    filteredDocs.sort((a, b) {
+      final da = _sortByDocumentDate
+          ? (a.documentDate ?? a.importedAt)
+          : a.importedAt;
+      final db = _sortByDocumentDate
+          ? (b.documentDate ?? b.importedAt)
+          : b.importedAt;
+      return db.compareTo(da);
+    });
+
+    final hasDocs = filteredDocs.isNotEmpty;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Documents'),
-        actions: [
-          IconButton(
-            tooltip: _sortByDocumentDate
-                ? 'Sorted by document date'
-                : 'Sorted by import date',
-            onPressed: () =>
-                setState(() => _sortByDocumentDate = !_sortByDocumentDate),
-            icon: const Icon(Icons.sort),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _importing ? null : _importDocument,
-        icon: Icon(
-          _importing ? Icons.hourglass_top : Icons.upload_file_outlined,
-        ),
-        label: Text(_importing ? 'Encrypting...' : 'Import file'),
-      ),
+      appBar: const AppTopBar(title: 'Documents'),
+      // Show floating "+" ONLY when documents already exist.
+      floatingActionButton: hasDocs
+          ? FloatingActionButton(
+              tooltip: 'Import document',
+              onPressed: _importing ? null : _importDocument,
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: Column(
         children: [
-          // Filter bar
+          // Fully visible horizontal scrollable filter chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.gutter,
-              vertical: AppTokens.space12,
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.screenPadding,
+              AppTokens.space12,
+              AppTokens.screenPadding,
+              AppTokens.space8,
             ),
             child: Row(
               children: [
-                FilterChip(
-                  label: const Text('All'),
+                AppFilterChip(
+                  label: 'All',
                   selected: _selectedCategory == null,
-                  onSelected: (_) => setState(() => _selectedCategory = null),
+                  onSelected: () => setState(() => _selectedCategory = null),
                 ),
                 const SizedBox(width: AppTokens.space8),
                 ...DocumentCategory.values.map(
                   (c) => Padding(
                     padding: const EdgeInsets.only(right: AppTokens.space8),
-                    child: FilterChip(
-                      label: Text(c.label),
+                    child: AppFilterChip(
+                      label: c.label,
                       selected: _selectedCategory == c,
-                      onSelected: (_) => setState(
+                      onSelected: () => setState(
                         () => _selectedCategory = _selectedCategory == c
                             ? null
                             : c,
@@ -376,83 +380,66 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               ],
             ),
           ),
+
+          // Small status line + sort toggle
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.gutter),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.screenPadding,
+            ),
             child: Row(
               children: [
-                Icon(
-                  Icons.enhanced_encryption_outlined,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
+                Expanded(
+                  child: Text(
+                    'Encrypted vault · ${AppFormatters.formatBytes(vaultBytes)}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
                 ),
-                const SizedBox(width: AppTokens.space4),
-                Text(
-                  'Encrypted vault: ${AppFormatters.formatBytes(vaultBytes)}',
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-                const Spacer(),
-                Text(
-                  _sortByDocumentDate ? 'By doc date' : 'By import date',
-                  style: Theme.of(context).textTheme.labelSmall,
+                TextButton.icon(
+                  onPressed: () => setState(
+                    () => _sortByDocumentDate = !_sortByDocumentDate,
+                  ),
+                  icon: const Icon(Icons.sort, size: 20),
+                  label: Text(
+                    _sortByDocumentDate ? 'Doc date' : 'Import date',
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppTokens.space8),
+
           Expanded(
             child: docsAsync.when(
               loading: () => const LoadingStateView(),
-              error: (_, _) => const ErrorStateView(
-                message: 'Could not load encrypted documents.',
-              ),
-              data: (allDocs) {
-                var docs = allDocs.where((d) {
-                  if (_selectedPersonId != null &&
-                      d.personId != _selectedPersonId) {
-                    return false;
-                  }
-                  if (_selectedCategory != null &&
-                      d.category != _selectedCategory) {
-                    return false;
-                  }
-                  return true;
-                }).toList();
-
-                docs.sort((a, b) {
-                  final da = _sortByDocumentDate
-                      ? (a.documentDate ?? a.importedAt)
-                      : a.importedAt;
-                  final db = _sortByDocumentDate
-                      ? (b.documentDate ?? b.importedAt)
-                      : b.importedAt;
-                  return db.compareTo(da);
-                });
-
-                if (docs.isEmpty) {
-                  return EmptyStateView(
+              error: (_, _) =>
+                  const ErrorStateView(message: 'Could not load documents.'),
+              data: (_) {
+                if (!hasDocs) {
+                  return EmptyState(
                     icon: Icons.folder_open_outlined,
-                    title: 'No documents here yet',
+                    title: 'No documents yet',
                     message:
-                        'Import PDF, JPG, JPEG, or PNG medical reports. Files are '
-                        'encrypted on this device and stay available offline.',
-                    actionLabel: 'Import document',
-                    onAction: _importDocument,
+                        'Import PDF or image reports. Stored encrypted offline.',
+                    actionLabel: _importing
+                        ? 'Importing...'
+                        : 'Import document',
+                    onAction: _importing ? null : _importDocument,
                   );
                 }
 
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(
-                    AppTokens.gutter,
+                    AppTokens.screenPadding,
                     AppTokens.space8,
-                    AppTokens.gutter,
+                    AppTokens.screenPadding,
                     96,
                   ),
-                  itemCount: docs.length,
+                  itemCount: filteredDocs.length,
                   separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppTokens.space12),
+                      const SizedBox(height: AppTokens.cardGap),
                   itemBuilder: (ctx, i) {
-                    final doc = docs[i];
-                    return SectionCard(
+                    final doc = filteredDocs[i];
+                    return ListCard(
                       onTap: () => _previewDocument(doc),
                       child: Row(
                         children: [
@@ -460,7 +447,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                             doc.isPdf
                                 ? Icons.picture_as_pdf_outlined
                                 : Icons.image_outlined,
-                            size: 32,
+                            size: 28,
                             color: Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(width: AppTokens.space12),
@@ -473,20 +460,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                   style: Theme.of(
                                     context,
                                   ).textTheme.titleMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  [
-                                    doc.category.label,
-                                    profileMap[doc.personId] ??
-                                        'Unknown person',
-                                    AppFormatters.formatBytes(doc.sizeBytes),
-                                  ].join(' • '),
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                  '${doc.category.label} · ${profileMap[doc.personId] ?? 'Unknown'}',
+                                  style: Theme.of(context).textTheme.labelSmall,
                                 ),
                                 Text(
-                                  'Doc: ${AppFormatters.formatIsoDate(doc.documentDate, fallback: 'Not dated')} • '
-                                  'Imported: ${AppFormatters.formatIsoDate(doc.importedAt)}',
+                                  '${AppFormatters.formatBytes(doc.sizeBytes)} · Doc ${AppFormatters.formatIsoDate(doc.documentDate, fallback: 'Undated')}',
                                   style: Theme.of(context).textTheme.labelSmall,
                                 ),
                               ],
@@ -538,7 +521,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                   context,
                                   title: 'Delete ${doc.title}?',
                                   message:
-                                      'The encrypted file will be permanently deleted from this device.',
+                                      'This encrypted file will be permanently removed.',
                                 );
                                 if (ok) {
                                   await ref
@@ -561,11 +544,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                               ),
                               PopupMenuItem(
                                 value: 'edit',
-                                child: Text('Rename / recategorise'),
+                                child: Text('Edit details'),
                               ),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text('Delete permanently'),
+                                child: Text('Delete'),
                               ),
                             ],
                           ),

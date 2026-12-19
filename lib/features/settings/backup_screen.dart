@@ -15,7 +15,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 
-/// Encrypted backup creation and validated restore screen (ADR-006).
+/// Clean Backup & Restore screen: plain info card, status card, two stacked buttons.
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
 
@@ -71,7 +71,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   const SizedBox(height: AppTokens.space8),
                   Text(
                     error!,
-                    style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Theme.of(ctx).colorScheme.error,
+                    ),
                   ),
                 ],
               ],
@@ -108,17 +111,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   Future<void> _exportBackup() async {
     final passphrase = await _promptPassphrase(
-      title: 'Create encrypted backup',
+      title: 'Create backup',
       description:
-          'Choose a strong passphrase. LifeVault never stores this passphrase. '
-          'If you lose both the device and your passphrase, the backup cannot be opened.',
+          'Choose a passphrase. It is never saved. Keep it safe with your backup.',
       confirm: true,
     );
     if (passphrase == null) return;
 
     setState(() {
       _busy = true;
-      _statusMessage = 'Encrypting database and attachments...';
+      _statusMessage = 'Encrypting backup...';
     });
 
     try {
@@ -149,23 +151,21 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(outFile.path, mimeType: 'application/octet-stream')],
-          subject: 'LifeVault Encrypted Backup',
+          subject: 'LifeVault Backup',
         ),
       );
 
       if (mounted) {
         setState(() {
           _statusMessage =
-              'Backup created (${AppFormatters.formatBytes(bytes.length)}). Save it safely.';
+              'Backup saved (${AppFormatters.formatBytes(bytes.length)}).';
         });
       }
     } on AppFailure catch (e) {
-      if (mounted) {
-        setState(() => _statusMessage = e.message);
-      }
+      if (mounted) setState(() => _statusMessage = e.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _statusMessage = 'Failed to create encrypted backup.');
+        setState(() => _statusMessage = 'Could not create backup.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -177,9 +177,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (picked.isEmpty) return;
     final bytes = await picked.first.readAsBytes();
     if (bytes.isEmpty) {
-      setState(
-        () => _statusMessage = 'Could not read the selected backup file.',
-      );
+      setState(() => _statusMessage = 'Could not read the selected file.');
       return;
     }
 
@@ -191,7 +189,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
     setState(() {
       _busy = true;
-      _statusMessage = 'Validating archive integrity...';
+      _statusMessage = 'Checking backup integrity...';
     });
 
     try {
@@ -208,9 +206,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           title: const Text('Backup verified'),
           content: Text(
             'Created: ${AppFormatters.formatIsoDate(preview.createdAt)}\n'
-            'Total records: ${preview.totalRecords}\n'
-            'Attachments: ${preview.attachmentCount}\n\n'
-            'Choose how to restore. Your current data is unchanged until you confirm.',
+            'Records: ${preview.totalRecords}\n'
+            'Files: ${preview.attachmentCount}\n\n'
+            'Current data stays unchanged until you choose an option.',
           ),
           actions: [
             TextButton(
@@ -237,7 +235,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         return;
       }
 
-      setState(() => _statusMessage = 'Applying validated restore...');
+      setState(() => _statusMessage = 'Restoring backup...');
       await service.applyValidatedRestore(
         preview: preview,
         replaceExisting: mode == 'replace',
@@ -246,18 +244,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       if (mounted) {
         setState(
           () => _statusMessage =
-              'Restore completed (${mode == 'replace' ? 'replaced' : 'merged'}).',
+              'Restore complete (${mode == 'replace' ? 'replaced' : 'merged'}).',
         );
       }
     } on AppFailure catch (e) {
-      if (mounted) {
-        setState(() => _statusMessage = e.message);
-      }
+      if (mounted) setState(() => _statusMessage = e.message);
     } catch (_) {
       if (mounted) {
         setState(
           () => _statusMessage =
-              'Restore failed. Your existing data remains untouched.',
+              'Restore failed. Existing data remains unchanged.',
         );
       }
     } finally {
@@ -267,53 +263,71 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final settings = ref.watch(appSettingsProvider).value;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Encrypted backup & restore')),
+      appBar: const AppTopBar(title: 'Backup & Restore'),
       body: ListView(
-        padding: const EdgeInsets.all(AppTokens.gutter),
+        padding: const EdgeInsets.all(AppTokens.screenPadding),
         children: [
-          const DisclaimerBanner(
-            compact: true,
-            text:
-                'Backups are encrypted with AES-256-GCM using a key derived from '
-                'your passphrase. Your passphrase is never saved. Keep your backup '
-                'and passphrase safe in separate places.',
-          ),
-          const SizedBox(height: AppTokens.space16),
-          SectionCard(
-            child: Column(
+          // Plain info card (no yellow banner)
+          InfoCard(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Last backup status',
-                  style: Theme.of(context).textTheme.titleMedium,
+                Icon(
+                  Icons.enhanced_encryption_outlined,
+                  size: 24,
+                  color: theme.colorScheme.primary,
                 ),
-                const SizedBox(height: AppTokens.space8),
-                Text(
-                  settings?.lastBackupAt != null
-                      ? '${AppFormatters.formatIsoDate(settings!.lastBackupAt)} '
-                            '(${AppFormatters.formatBytes(settings.lastBackupSizeBytes ?? 0)})'
-                      : 'No encrypted backup created on this device yet.',
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Text(
+                    'Your backup is encrypted. Keep your passphrase safe. It is never saved.',
+                    style: theme.textTheme.bodyLarge,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppTokens.space16),
-          FilledButton.icon(
+          const SizedBox(height: AppTokens.cardGap),
+
+          // Status card
+          InfoCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Last backup', style: theme.textTheme.labelSmall),
+                const SizedBox(height: AppTokens.space4),
+                Text(
+                  settings?.lastBackupAt != null
+                      ? '${AppFormatters.formatIsoDate(settings!.lastBackupAt)} · ${AppFormatters.formatBytes(settings.lastBackupSizeBytes ?? 0)}'
+                      : 'Never',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppTokens.space24),
+
+          PrimaryButton(
+            label: _busy ? 'Working...' : 'Create backup',
+            icon: Icons.backup_outlined,
             onPressed: _busy ? null : _exportBackup,
-            icon: const Icon(Icons.backup_outlined),
-            label: Text(_busy ? 'Working...' : 'Create encrypted backup'),
           ),
-          const SizedBox(height: AppTokens.space12),
-          OutlinedButton.icon(
+          const SizedBox(height: AppTokens.cardGap),
+          SecondaryButton(
+            label: 'Restore from backup',
+            icon: Icons.restore_outlined,
             onPressed: _busy ? null : _restoreBackup,
-            icon: const Icon(Icons.restore_outlined),
-            label: const Text('Restore from encrypted backup'),
           ),
+
           if (_statusMessage != null) ...[
             const SizedBox(height: AppTokens.space16),
-            SectionCard(child: Text(_statusMessage!)),
+            InfoCard(
+              child: Text(_statusMessage!, style: theme.textTheme.bodyLarge),
+            ),
           ],
         ],
       ),

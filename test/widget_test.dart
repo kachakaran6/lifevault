@@ -14,7 +14,10 @@ void main() {
           accent: AppAccentId.ocean,
         ),
         home: const Scaffold(
-          body: MaskedTextRow(label: 'Policy number', value: 'POL-98765432'),
+          body: MaskedTextRow(
+            label: 'Policy number',
+            value: 'POL-98765432',
+          ),
         ),
       ),
     );
@@ -31,7 +34,9 @@ void main() {
     expect(find.text('••••••••5432'), findsOneWidget);
   });
 
-  testWidgets('DisclaimerBanner renders safety notice clearly', (tester) async {
+  testWidgets('DisclaimerBanner renders plain footer text without warning box', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.build(
@@ -43,7 +48,7 @@ void main() {
     );
 
     expect(find.textContaining('does not diagnose'), findsOneWidget);
-    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsNothing);
   });
 
   testWidgets('StatusChip always renders icon and label together', (
@@ -56,12 +61,89 @@ void main() {
           accent: AppAccentId.forest,
         ),
         home: const Scaffold(
-          body: StatusChip(icon: Icons.bloodtype_outlined, label: 'O+'),
+          body: StatusChip(
+            icon: Icons.bloodtype_outlined,
+            label: 'O+',
+          ),
         ),
       ),
     );
 
     expect(find.byIcon(Icons.bloodtype_outlined), findsOneWidget);
     expect(find.text('O+'), findsOneWidget);
+  });
+
+  testWidgets('TileButton displays icon and title only', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(
+          brightness: Brightness.light,
+          accent: AppAccentId.ocean,
+        ),
+        home: Scaffold(
+          body: TileButton(
+            icon: Icons.folder_outlined,
+            title: 'Documents',
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+    expect(find.text('Documents'), findsOneWidget);
+  });
+
+  testWidgets('EmptyState renders one primary action button', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(
+          brightness: Brightness.light,
+          accent: AppAccentId.ocean,
+        ),
+        home: Scaffold(
+          body: EmptyState(
+            icon: Icons.local_hospital_outlined,
+            title: 'No hospitals saved yet',
+            message: 'Add nearby hospitals for offline access.',
+            actionLabel: 'Add hospital',
+            onAction: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('No hospitals saved yet'), findsOneWidget);
+    expect(find.byType(PrimaryButton), findsOneWidget);
+  });
+
+  testWidgets('SettingRow renders title, description, and switch', (
+    tester,
+  ) async {
+    var value = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(
+          brightness: Brightness.light,
+          accent: AppAccentId.ocean,
+        ),
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: SettingRow(
+              title: 'PIN app lock',
+              subtitle: 'Require PIN to open LifeVault',
+              switchValue: value,
+              onSwitchChanged: (v) => setState(() => value = v),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('PIN app lock'), findsOneWidget);
+    expect(find.text('Require PIN to open LifeVault'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    expect(value, isTrue);
   });
 }

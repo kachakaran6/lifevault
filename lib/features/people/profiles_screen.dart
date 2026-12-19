@@ -4,11 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// Lists saved person profiles with archive toggle and emergency launch shortcuts.
+/// Saved people list: flat clean cards, single add button when empty.
 class ProfilesScreen extends ConsumerStatefulWidget {
   const ProfilesScreen({super.key});
 
@@ -24,45 +23,44 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
     final profilesAsync = _showArchived
         ? ref.watch(archivedProfilesProvider)
         : ref.watch(profilesProvider);
+    final hasItems = profilesAsync.value?.isNotEmpty == true;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_showArchived ? 'Archived profiles' : 'People'),
+      appBar: AppTopBar(
+        title: _showArchived ? 'Archived people' : 'Saved people',
         actions: [
-          TextButton.icon(
+          TextButton(
             onPressed: () => setState(() => _showArchived = !_showArchived),
-            icon: Icon(
-              _showArchived ? Icons.people_outline : Icons.archive_outlined,
-              size: 18,
-            ),
-            label: Text(_showArchived ? 'Active' : 'Archived'),
+            child: Text(_showArchived ? 'Active' : 'Archived'),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/profiles/new'),
-        icon: const Icon(Icons.person_add_outlined),
-        label: const Text('Add person'),
-      ),
+      floatingActionButton: (!_showArchived && hasItems)
+          ? FloatingActionButton(
+              tooltip: 'Add person',
+              onPressed: () => context.push('/profiles/new'),
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: profilesAsync.when(
         loading: () => const LoadingStateView(),
-        error: (e, _) => ErrorStateView(
+        error: (_, _) => ErrorStateView(
           message: 'Could not load profiles.',
           onRetry: () => ref.read(dataRevisionProvider.notifier).bump(),
         ),
         data: (profiles) {
           if (profiles.isEmpty) {
-            return EmptyStateView(
+            return EmptyState(
               icon: _showArchived
                   ? Icons.archive_outlined
                   : Icons.family_restroom_outlined,
               title: _showArchived
-                  ? 'No archived profiles'
-                  : 'No profiles added yet',
+                  ? 'No archived people'
+                  : 'No people added yet',
               message: _showArchived
-                  ? 'Profiles you archive appear here and can be restored anytime.'
-                  : 'Add yourself or authorised family members to build your offline emergency folder.',
-              actionLabel: _showArchived ? null : 'Create first profile',
+                  ? 'Archived profiles appear here.'
+                  : 'Add yourself or a family member to get started.',
+              actionLabel: _showArchived ? null : 'Add person',
               onAction: _showArchived
                   ? null
                   : () => context.push('/profiles/new'),
@@ -71,18 +69,15 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
 
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               AppTokens.space16,
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               96,
             ),
             itemCount: profiles.length,
             separatorBuilder: (_, _) =>
-                const SizedBox(height: AppTokens.space12),
-            itemBuilder: (ctx, i) {
-              final p = profiles[i];
-              return _ProfileCard(profile: p);
-            },
+                const SizedBox(height: AppTokens.cardGap),
+            itemBuilder: (ctx, i) => _SimpleProfileCard(profile: profiles[i]),
           );
         },
       ),
@@ -90,90 +85,59 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
   }
 }
 
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.profile});
+class _SimpleProfileCard extends StatelessWidget {
+  const _SimpleProfileCard({required this.profile});
   final PersonProfile profile;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dob = profile.dob != null ? DateTime.tryParse(profile.dob!) : null;
-    final age = AppFormatters.calculateAgeYears(dob) ?? profile.approximateAge;
-
-    return SectionCard(
+    return ListCard(
       onTap: () => context.push('/profiles/${profile.id}'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Text(
-                  profile.name.isNotEmpty
-                      ? profile.name.trim()[0].toUpperCase()
-                      : '?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 20,
-                    color: theme.colorScheme.onPrimaryContainer,
-                  ),
-                ),
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            child: Text(
+              profile.name.trim().isNotEmpty
+                  ? profile.name.trim()[0].toUpperCase()
+                  : '?',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onPrimaryContainer,
               ),
-              const SizedBox(width: AppTokens.space12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(profile.name, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        if (profile.relationship != null) profile.relationship!,
-                        if (age != null) '$age yrs',
-                        'Updated ${AppFormatters.formatIsoDate(profile.updatedAt)}',
-                      ].join(' • '),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-          const SizedBox(height: AppTokens.space12),
-          Wrap(
-            spacing: AppTokens.space8,
-            runSpacing: AppTokens.space8,
-            children: [
-              StatusChip(
-                icon: Icons.bloodtype_outlined,
-                label: profile.isBloodGroupKnown
-                    ? profile.bloodGroup
-                    : 'Blood: Unknown',
-              ),
-              StatusChip(
-                icon: Icons.warning_amber_outlined,
-                label: switch (profile.allergyStatus) {
-                  AllergyStatus.confirmedNone => 'No known allergies',
-                  AllergyStatus.hasAllergies => 'Has allergies',
-                  AllergyStatus.unknown => 'Allergies: Not recorded',
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTokens.space12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => context.push('/emergency/${profile.id}'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppTokens.emergencyRed,
-              ),
-              icon: const Icon(Icons.emergency_outlined, size: 18),
-              label: const Text('Emergency Mode'),
             ),
+          ),
+          const SizedBox(width: AppTokens.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  profile.name,
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  profile.relationship ??
+                      (profile.isBloodGroupKnown
+                          ? profile.bloodGroup
+                          : 'Saved profile'),
+                  style: theme.textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Emergency Mode',
+            icon: const Icon(
+              Icons.emergency_outlined,
+              color: AppTokens.emergencyRed,
+            ),
+            onPressed: () => context.push('/emergency/${profile.id}'),
           ),
         ],
       ),

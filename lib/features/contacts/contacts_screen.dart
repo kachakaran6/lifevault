@@ -9,7 +9,7 @@ import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// Emergency Contacts CRUD with priority ordering and call/message OS handoffs.
+/// Emergency Contacts directory: uniform layout, single CTA when empty.
 class ContactsScreen extends ConsumerWidget {
   const ContactsScreen({super.key});
   static const _uuid = Uuid();
@@ -42,9 +42,7 @@ class ContactsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text(
-            existing == null ? 'Add emergency contact' : 'Edit contact',
-          ),
+          title: Text(existing == null ? 'Add contact' : 'Edit contact'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -57,9 +55,7 @@ class ContactsScreen extends ConsumerWidget {
                 const SizedBox(height: AppTokens.space12),
                 TextField(
                   controller: relCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Relationship / type',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Relationship'),
                 ),
                 const SizedBox(height: AppTokens.space12),
                 TextField(
@@ -93,9 +89,7 @@ class ContactsScreen extends ConsumerWidget {
                 const SizedBox(height: AppTokens.space12),
                 TextField(
                   controller: addrCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Address / area',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Address'),
                 ),
                 const SizedBox(height: AppTokens.space12),
                 TextField(
@@ -184,24 +178,27 @@ class ContactsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contactsAsync = ref.watch(contactsProvider);
+    final hasItems = contactsAsync.value?.isNotEmpty == true;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Emergency contacts')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showContactDialog(context, ref),
-        icon: const Icon(Icons.person_add_outlined),
-        label: const Text('Add contact'),
-      ),
+      appBar: const AppTopBar(title: 'Contacts'),
+      floatingActionButton: hasItems
+          ? FloatingActionButton(
+              tooltip: 'Add contact',
+              onPressed: () => _showContactDialog(context, ref),
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: contactsAsync.when(
         loading: () => const LoadingStateView(),
         error: (_, _) =>
             const ErrorStateView(message: 'Could not load contacts.'),
         data: (contacts) {
           if (contacts.isEmpty) {
-            return EmptyStateView(
+            return EmptyState(
               icon: Icons.contact_phone_outlined,
               title: 'No emergency contacts yet',
-              message:
-                  'Add family, friends, or neighbours so they can be called quickly in Emergency Mode.',
+              message: 'Add family or trusted people to call quickly.',
               actionLabel: 'Add contact',
               onAction: () => _showContactDialog(context, ref),
             );
@@ -209,17 +206,17 @@ class ContactsScreen extends ConsumerWidget {
 
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               AppTokens.space16,
-              AppTokens.gutter,
+              AppTokens.screenPadding,
               96,
             ),
             itemCount: contacts.length,
             separatorBuilder: (_, _) =>
-                const SizedBox(height: AppTokens.space12),
+                const SizedBox(height: AppTokens.cardGap),
             itemBuilder: (ctx, i) {
               final c = contacts[i];
-              return SectionCard(
+              return ListCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -238,20 +235,20 @@ class ContactsScreen extends ConsumerWidget {
                                   'Priority ${c.priority}',
                                   if (c.relationshipType != null)
                                     c.relationshipType!,
-                                ].join(' • '),
-                                style: Theme.of(context).textTheme.bodyMedium,
+                                ].join(' · '),
+                                style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ],
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Edit contact',
+                          tooltip: 'Edit',
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () =>
                               _showContactDialog(context, ref, existing: c),
                         ),
                         IconButton(
-                          tooltip: 'Delete contact',
+                          tooltip: 'Delete',
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () async {
                             final ok = await showConfirmDestructiveDialog(
@@ -269,7 +266,7 @@ class ContactsScreen extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppTokens.space8),
+                    const SizedBox(height: AppTokens.space4),
                     SelectableText(
                       c.phone,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -277,28 +274,34 @@ class ContactsScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: AppTokens.space12),
-                    Wrap(
-                      spacing: AppTokens.space8,
+                    Row(
                       children: [
-                        FilledButton.tonalIcon(
-                          onPressed: () async {
-                            final res = await OsHandoff.dialPhone(c.phone);
-                            if (context.mounted) {
-                              OsHandoff.showResultSnackBar(context, res);
-                            }
-                          },
-                          icon: const Icon(Icons.call_outlined, size: 18),
-                          label: const Text('Call'),
+                        Expanded(
+                          child: PrimaryButton(
+                            label: 'Call',
+                            icon: Icons.call_outlined,
+                            height: AppTokens.minTouchTarget,
+                            onPressed: () async {
+                              final res = await OsHandoff.dialPhone(c.phone);
+                              if (context.mounted) {
+                                OsHandoff.showResultSnackBar(context, res);
+                              }
+                            },
+                          ),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final res = await OsHandoff.sendSms(c.phone);
-                            if (context.mounted) {
-                              OsHandoff.showResultSnackBar(context, res);
-                            }
-                          },
-                          icon: const Icon(Icons.sms_outlined, size: 18),
-                          label: const Text('Message'),
+                        const SizedBox(width: AppTokens.space8),
+                        Expanded(
+                          child: SecondaryButton(
+                            label: 'SMS',
+                            icon: Icons.sms_outlined,
+                            height: AppTokens.minTouchTarget,
+                            onPressed: () async {
+                              final res = await OsHandoff.sendSms(c.phone);
+                              if (context.mounted) {
+                                OsHandoff.showResultSnackBar(context, res);
+                              }
+                            },
+                          ),
                         ),
                       ],
                     ),

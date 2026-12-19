@@ -7,7 +7,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// Global offline local search across people, documents, doctors, hospitals & contacts.
+/// Offline search using shared AppTopBar, ListCard, and EmptyState.
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -73,20 +73,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Offline search')),
+      appBar: const AppTopBar(title: 'Search'),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(AppTokens.gutter),
+            padding: const EdgeInsets.all(AppTokens.screenPadding),
             child: TextField(
               controller: _queryCtrl,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Search people, documents, doctors, hospitals...',
+                labelText: 'Search offline',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _queryCtrl.text.isNotEmpty
                     ? IconButton(
-                        tooltip: 'Clear search',
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _queryCtrl.clear();
@@ -100,37 +100,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           Expanded(
             child: _searching
-                ? const LoadingStateView(message: 'Searching local vault...')
+                ? const LoadingStateView(message: 'Searching...')
                 : _queryCtrl.text.trim().isEmpty
-                ? const EmptyStateView(
+                ? const EmptyState(
                     icon: Icons.search,
                     title: 'Search everything offline',
                     message:
-                        'Find profiles, document titles, categories, doctors, '
-                        'saved hospitals, and emergency contacts without internet.',
+                        'Find people, documents, doctors, hospitals, or contacts.',
                   )
                 : _hits.isEmpty
-                ? const EmptyStateView(
+                ? const EmptyState(
                     icon: Icons.search_off,
                     title: 'No matches found',
-                    message: 'Try a different keyword or spelling.',
+                    message: 'Try another word.',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.gutter,
+                      horizontal: AppTokens.screenPadding,
                       vertical: AppTokens.space8,
                     ),
                     itemCount: _hits.length,
                     separatorBuilder: (_, _) =>
-                        const SizedBox(height: AppTokens.space8),
+                        const SizedBox(height: AppTokens.cardGap),
                     itemBuilder: (ctx, i) {
                       final h = _hits[i];
-                      return SectionCard(
+                      return ListCard(
                         onTap: () => _openHit(h),
                         child: Row(
                           children: [
                             Icon(
                               _iconFor(h.type),
+                              size: 24,
                               color: Theme.of(context).colorScheme.primary,
                             ),
                             const SizedBox(width: AppTokens.space12),
@@ -145,10 +145,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                     ).textTheme.titleMedium,
                                   ),
                                   Text(
-                                    '${h.type.label} • ${h.subtitle}',
+                                    '${h.type.label} · ${h.subtitle}',
                                     style: Theme.of(
                                       context,
-                                    ).textTheme.bodyMedium,
+                                    ).textTheme.labelSmall,
                                   ),
                                 ],
                               ),
