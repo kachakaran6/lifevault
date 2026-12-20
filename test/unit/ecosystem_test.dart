@@ -150,7 +150,7 @@ void main() {
     test('builds dynamic app-specific share message and version string', () {
       const meta = PackageMetadata(
         appName: 'LifeVault',
-        packageName: 'com.samyukt.lifefvault',
+        packageName: 'com.samyukt.lifevault',
         versionName: '1.0.0',
         buildNumber: 1,
       );
@@ -161,7 +161,7 @@ void main() {
       expect(
         msg,
         contains(
-          'https://play.google.com/store/apps/details?id=com.samyukt.lifefvault',
+          'https://play.google.com/store/apps/details?id=com.samyukt.lifevault',
         ),
       );
       expect(msg, contains('Made with care by Samyukt.'));

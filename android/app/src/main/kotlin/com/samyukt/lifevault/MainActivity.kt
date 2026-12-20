@@ -1,4 +1,4 @@
-package com.samyukt.lifefvault
+package com.samyukt.lifevault
 
 import android.os.Bundle
 import android.view.WindowManager
@@ -7,8 +7,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
-    private val securityChannel = "com.samyukt.lifefvault/security"
-    private val ecosystemChannelName = "com.samyukt.lifefvault/ecosystem"
+    private val securityChannel = "com.samyukt.lifevault/security"
+    private val ecosystemChannelName = "com.samyukt.lifevault/ecosystem"
     private var ecosystemManager: PlayEcosystemManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

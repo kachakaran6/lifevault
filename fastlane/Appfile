@@ -1,5 +1,5 @@
 # Play Console package name MUST match PRD.md / CONSTRAINTS.md exactly.
-package_name("com.samyukt.lifefvault")
+package_name("com.samyukt.lifevault")
 
 # Supply JSON key path must come from environment / CI secret — never commit credentials.
 json_key_file(ENV["SUPPLY_JSON_KEY"]) if ENV["SUPPLY_JSON_KEY"]

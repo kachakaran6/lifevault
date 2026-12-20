@@ -1,4 +1,4 @@
-package com.samyukt.lifefvault
+package com.samyukt.lifevault
 
 import android.app.Activity
 import android.content.Intent

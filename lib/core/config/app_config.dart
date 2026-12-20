@@ -3,8 +3,8 @@ abstract final class AppConfig {
   static const String appName = 'LifeVault';
   static const String tagline = 'Your health information, organised and ready.';
 
-  /// Exact Android application ID required by PRD.md and CONSTRAINTS.md.
-  static const String applicationId = 'com.samyukt.lifefvault';
+  /// Owner-confirmed Play Console application ID.
+  static const String applicationId = 'com.samyukt.lifevault';
 
   /// Current encrypted SQLite schema version.
   static const int databaseSchemaVersion = 1;
@@ -37,7 +37,7 @@ abstract final class AppConfig {
   };
 
   /// MethodChannel for Android window security (`FLAG_SECURE`).
-  static const String securityChannelName = 'com.samyukt.lifefvault/security';
+  static const String securityChannelName = 'com.samyukt.lifevault/security';
 
   /// Maximum PIN failed attempts before progressive lockout begins.
   static const int maxPinAttemptsBeforeLockout = 5;

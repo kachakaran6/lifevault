@@ -32,7 +32,7 @@ class PlayEcosystemService {
     _channel.setMethodCallHandler(_handleNativeCallback);
   }
 
-  static const _channel = MethodChannel('com.samyukt.lifefvault/ecosystem');
+  static const _channel = MethodChannel('com.samyukt.lifevault/ecosystem');
   static const _lastReviewAttemptKey = 'lv_last_review_attempt_ms_v1';
   static const int reviewCooldownDays = 15;
 

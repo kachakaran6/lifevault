@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.samyukt.lifefvault"
+    namespace = "com.samyukt.lifevault"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -25,8 +25,8 @@ android {
     }
 
     defaultConfig {
-        // Exact application ID required by PRD.md and CONSTRAINTS.md
-        applicationId = "com.samyukt.lifefvault"
+        // Owner-confirmed Play Console application ID
+        applicationId = "com.samyukt.lifevault"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
