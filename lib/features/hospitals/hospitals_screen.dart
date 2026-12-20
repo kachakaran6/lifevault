@@ -189,18 +189,7 @@ class HospitalsScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.screenPadding,
-              AppTokens.space12,
-              AppTokens.screenPadding,
-              0,
-            ),
-            child: Text(
-              'Offline directory. No live bed, traffic, or distance data.',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
+          const SizedBox.shrink(),
           Expanded(
             child: hospitalsAsync.when(
               loading: () => const LoadingStateView(),

@@ -52,6 +52,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final repo = ref.read(repositoryProvider);
     await repo.updateSettings(next);
     state = AsyncData(next);
+    ref.read(dataRevisionProvider.notifier).bump();
   }
 }
 
@@ -191,6 +192,7 @@ final vaultStorageBytesProvider = FutureProvider<int>((ref) async {
 });
 
 /// Derived Getting-Started checklist state (no new DB tables).
+/// PIN lock is optional and not required to complete the checklist.
 class GettingStartedStatus {
   const GettingStartedStatus({
     required this.dismissed,
@@ -198,7 +200,6 @@ class GettingStartedStatus {
     required this.hasContact,
     required this.hasMedicalDetails,
     required this.hasHospital,
-    required this.hasPinLock,
     required this.hasBackup,
   });
 
@@ -207,7 +208,6 @@ class GettingStartedStatus {
   final bool hasContact;
   final bool hasMedicalDetails;
   final bool hasHospital;
-  final bool hasPinLock;
   final bool hasBackup;
 
   int get doneCount => [
@@ -215,24 +215,24 @@ class GettingStartedStatus {
     hasContact,
     hasMedicalDetails,
     hasHospital,
-    hasPinLock,
     hasBackup,
   ].where((x) => x).length;
 
-  bool get allDone => doneCount == 6;
+  bool get allDone => doneCount == 5;
 }
 
 final gettingStartedProvider = FutureProvider<GettingStartedStatus>((
   ref,
 ) async {
   ref.watch(dataRevisionProvider);
+  final settings = ref.watch(appSettingsProvider).value;
   final repo = ref.watch(repositoryProvider);
   final keyManager = ref.watch(keyManagerProvider);
   final dismissed = await keyManager.isChecklistDismissed();
   final profiles = await repo.getProfiles();
   final contacts = await repo.getAllContacts();
   final hospitals = await repo.getHospitals();
-  final settings = await repo.getSettings();
+  final resolvedSettings = settings ?? await repo.getSettings();
 
   var hasMedical = false;
   for (final p in profiles) {
@@ -254,7 +254,6 @@ final gettingStartedProvider = FutureProvider<GettingStartedStatus>((
     hasContact: contacts.isNotEmpty,
     hasMedicalDetails: hasMedical,
     hasHospital: hospitals.isNotEmpty,
-    hasPinLock: settings.appLockEnabled,
-    hasBackup: settings.lastBackupAt != null,
+    hasBackup: resolvedSettings.lastBackupAt != null,
   );
 });

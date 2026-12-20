@@ -253,18 +253,7 @@ class InsuranceScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.screenPadding,
-              AppTokens.space12,
-              AppTokens.screenPadding,
-              0,
-            ),
-            child: Text(
-              'Policy numbers stay masked until you tap Reveal.',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
+          const SizedBox.shrink(),
           Expanded(
             child: policiesAsync.when(
               loading: () => const LoadingStateView(),

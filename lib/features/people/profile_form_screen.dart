@@ -60,7 +60,9 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
           ? p.bloodGroup
           : kBloodGroups.first;
       _bloodGroupConfirmed = p.bloodGroupConfirmed;
-      _heightCtrl.text = p.heightCm?.toString() ?? '';
+      _heightCtrl.text = p.heightCm != null
+          ? (p.heightCm! / 30.48).toStringAsFixed(1)
+          : '';
       _weightCtrl.text = p.weightKg?.toString() ?? '';
       _addressCtrl.text = p.address ?? '';
       _relationshipCtrl.text = p.relationship ?? '';
@@ -78,7 +80,10 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
       lastDate: now,
     );
     if (picked != null && mounted) {
-      setState(() => _dob = picked);
+      setState(() {
+        _dob = picked;
+        _ageCtrl.clear();
+      });
     }
   }
 
@@ -89,8 +94,11 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     try {
       final repo = ref.read(repositoryProvider);
       final dobIso = _dob?.toIso8601String().split('T').first;
-      final approxAge = int.tryParse(_ageCtrl.text.trim());
-      final height = double.tryParse(_heightCtrl.text.trim());
+      final approxAge = _dob == null
+          ? int.tryParse(_ageCtrl.text.trim())
+          : null;
+      final heightFt = double.tryParse(_heightCtrl.text.trim());
+      final height = heightFt != null ? (heightFt * 30.48) : null;
       final weight = double.tryParse(_weightCtrl.text.trim());
       final bloodConfirmed =
           _bloodGroup != kBloodGroups.first && _bloodGroupConfirmed;
@@ -204,15 +212,17 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: AppTokens.space12),
-                  TextFormField(
-                    controller: _ageCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Approximate age (optional, if DOB unknown)',
-                      prefixIcon: Icon(Icons.cake_outlined),
+                  if (_dob == null) ...[
+                    const SizedBox(height: AppTokens.space12),
+                    TextFormField(
+                      controller: _ageCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Approximate age (if DOB unknown)',
+                        prefixIcon: Icon(Icons.cake_outlined),
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: AppTokens.space16),
                   DropdownButtonFormField<String>(
                     initialValue: _bloodGroup,
@@ -273,7 +283,8 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                             decimal: true,
                           ),
                           decoration: const InputDecoration(
-                            labelText: 'Height (cm)',
+                            labelText: 'Height (ft)',
+                            hintText: 'e.g. 5.6',
                           ),
                         ),
                       ),

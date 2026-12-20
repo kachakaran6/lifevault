@@ -101,33 +101,20 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppTokens.space12),
 
-          // Gentle, non-blocking reminder chips
-          Wrap(
-            spacing: AppTokens.space8,
-            runSpacing: AppTokens.space8,
-            children: [
-              if (settings?.lastBackupAt == null)
-                ActionChip(
-                  avatar: Icon(
-                    Icons.backup_outlined,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  label: const Text(AppStrings.reminderNoBackup),
-                  onPressed: () => context.push('/backup'),
+          // Gentle, non-blocking backup reminder chip (PIN lock is optional)
+          if (settings?.lastBackupAt == null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                avatar: Icon(
+                  Icons.backup_outlined,
+                  size: 18,
+                  color: theme.colorScheme.primary,
                 ),
-              if (settings != null && !settings.appLockEnabled)
-                ActionChip(
-                  avatar: Icon(
-                    Icons.lock_open_outlined,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  label: const Text(AppStrings.reminderPinOff),
-                  onPressed: () => context.push('/settings'),
-                ),
-            ],
-          ),
+                label: const Text(AppStrings.reminderNoBackup),
+                onPressed: () => context.push('/backup'),
+              ),
+            ),
 
           // Dismissible Getting-started checklist (hidden once dismissed or all 6 done)
           if (checklistAsync.value case final status?
@@ -345,7 +332,7 @@ class _GettingStartedCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '${status.doneCount} of 6 done',
+                '${status.doneCount} of 5 done',
                 style: theme.textTheme.labelSmall,
               ),
               TextButton(
@@ -358,7 +345,7 @@ class _GettingStartedCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: status.doneCount / 6,
+              value: status.doneCount / 5,
               minHeight: 6,
             ),
           ),
@@ -388,12 +375,7 @@ class _GettingStartedCard extends StatelessWidget {
             onTap: () => context.push('/hospitals'),
           ),
           ChecklistTile(
-            title: '5. Turn on PIN lock',
-            done: status.hasPinLock,
-            onTap: () => context.push('/settings'),
-          ),
-          ChecklistTile(
-            title: '6. Create an encrypted backup',
+            title: '5. Create an encrypted backup',
             done: status.hasBackup,
             onTap: () => context.push('/backup'),
           ),

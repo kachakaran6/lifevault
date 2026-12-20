@@ -187,7 +187,7 @@ class ProfileDetailScreen extends ConsumerWidget {
                     if (profile.heightCm != null || profile.weightKg != null)
                       _KeyValueRow(
                         'Height / Weight',
-                        '${profile.heightCm?.toString() ?? '—'} cm / ${profile.weightKg?.toString() ?? '—'} kg',
+                        '${profile.heightCm != null ? '${(profile.heightCm! / 30.48).toStringAsFixed(1)} ft' : '—'} / ${profile.weightKg?.toString() ?? '—'} kg',
                       ),
                     if (profile.address != null)
                       _KeyValueRow('Address', profile.address!),

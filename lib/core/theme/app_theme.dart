@@ -278,6 +278,8 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
+        helperMaxLines: 3,
+        errorMaxLines: 3,
         labelStyle: TextStyle(fontSize: 16, color: onSurfaceVariant),
         hintStyle: TextStyle(fontSize: 16, color: onSurfaceVariant),
         contentPadding: const EdgeInsets.symmetric(
