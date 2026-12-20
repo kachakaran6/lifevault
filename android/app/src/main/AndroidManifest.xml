@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Minimal permissions only: biometrics (optional app lock) -->
+    <!-- Minimal permissions: biometrics (optional app lock) + internet (Our Apps GitHub catalog only) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Note: No INTERNET permission in release builds is ideal, or only what Flutter debug tooling needs.
          LifeVault MVP makes zero remote medical data requests. -->

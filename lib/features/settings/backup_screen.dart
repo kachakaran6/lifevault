@@ -166,6 +166,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               'Backup saved (${AppFormatters.formatBytes(bytes.length)}).';
         });
       }
+      ref.read(playEcosystemProvider).maybeRequestInAppReview(hasEngaged: true);
     } on AppFailure catch (e) {
       if (mounted) setState(() => _statusMessage = e.message);
     } catch (_) {

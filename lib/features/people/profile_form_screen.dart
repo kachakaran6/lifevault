@@ -142,6 +142,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
       }
 
       ref.read(dataRevisionProvider.notifier).bump();
+      ref.read(playEcosystemProvider).maybeRequestInAppReview(hasEngaged: true);
       if (!mounted) return;
       context.go('/profiles/${saved.id}');
     } catch (e) {

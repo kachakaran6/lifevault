@@ -8,10 +8,22 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private val securityChannel = "com.samyukt.lifefvault/security"
+    private val ecosystemChannelName = "com.samyukt.lifefvault/ecosystem"
+    private var ecosystemManager: PlayEcosystemManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Screenshots are allowed by default; user can opt in via Settings if desired.
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ecosystemManager?.onResume()
+    }
+
+    override fun onDestroy() {
+        ecosystemManager?.onDestroy()
+        super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -36,5 +48,15 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        val ecoChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ecosystemChannelName,
+        )
+        val manager = PlayEcosystemManager(this, ecoChannel)
+        ecosystemManager = manager
+        ecoChannel.setMethodCallHandler { call, result ->
+            manager.handleMethodCall(call, result)
+        }
     }
 }

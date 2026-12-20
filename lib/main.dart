@@ -98,6 +98,10 @@ class _LifeVaultAppState extends ConsumerState<LifeVaultApp>
         ref.read(sessionLockedProvider.notifier).lock();
       });
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final eco = ref.read(playEcosystemProvider);
+      eco.checkAndStartUpdate();
+    });
   }
 
   @override

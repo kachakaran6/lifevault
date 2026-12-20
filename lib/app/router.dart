@@ -13,6 +13,7 @@ import '../features/people/profile_form_screen.dart';
 import '../features/people/profiles_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/backup_screen.dart';
+import '../features/settings/our_apps_screen.dart';
 import '../features/settings/settings_screen.dart';
 
 /// Declarative application router (ADR-005).
@@ -89,6 +90,10 @@ GoRouter createAppRouter({required bool onboardingCompleted}) {
       GoRoute(
         path: '/backup',
         builder: (context, state) => const BackupScreen(),
+      ),
+      GoRoute(
+        path: '/our-apps',
+        builder: (context, state) => const OurAppsScreen(),
       ),
     ],
   );

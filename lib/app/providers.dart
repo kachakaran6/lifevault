@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/ecosystem/play_ecosystem_service.dart';
+import '../core/ecosystem/samyukt_registry_service.dart';
 import '../core/security/key_manager.dart';
 import '../data/backup/backup_service.dart';
 import '../data/database/local_database.dart';
@@ -256,4 +258,20 @@ final gettingStartedProvider = FutureProvider<GettingStartedStatus>((
     hasHospital: hospitals.isNotEmpty,
     hasBackup: resolvedSettings.lastBackupAt != null,
   );
+});
+
+final playEcosystemProvider = Provider<PlayEcosystemService>(
+  (ref) => PlayEcosystemService(),
+);
+
+final samyuktRegistryProvider = Provider<SamyuktRegistryService>(
+  (ref) => SamyuktRegistryService(),
+);
+
+final packageMetadataProvider = FutureProvider<PackageMetadata>((ref) {
+  return ref.watch(playEcosystemProvider).getPackageMetadata();
+});
+
+final ourAppsProvider = FutureProvider<SamyuktRegistryResult>((ref) {
+  return ref.watch(samyuktRegistryProvider).fetchApps();
 });

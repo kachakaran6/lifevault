@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
-import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
@@ -344,6 +343,52 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: AppTokens.cardGap),
+
+              // 5. ABOUT & ECOSYSTEM
+              InfoCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('About', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppTokens.space4),
+                    SettingRow(
+                      title: 'Our Apps',
+                      subtitle: 'Explore more apps from Samyukt',
+                      leadingIcon: Icons.apps_outlined,
+                      showChevron: true,
+                      onTap: () => context.push('/our-apps'),
+                    ),
+                    const Divider(),
+                    SettingRow(
+                      title: 'Share this app',
+                      subtitle: 'Send LifeVault to family or friends',
+                      leadingIcon: Icons.share_outlined,
+                      showChevron: true,
+                      onTap: () => ref.read(playEcosystemProvider).shareApp(),
+                    ),
+                    const Divider(),
+                    SettingRow(
+                      title: 'Rate Now',
+                      subtitle: 'Open LifeVault on Google Play',
+                      leadingIcon: Icons.star_outline,
+                      showChevron: true,
+                      onTap: () => ref.read(playEcosystemProvider).rateNow(),
+                    ),
+                    const Divider(),
+                    SettingRow(
+                      title: 'App version',
+                      subtitle:
+                          ref
+                              .watch(packageMetadataProvider)
+                              .value
+                              ?.formattedVersion ??
+                          'Loading version...',
+                      leadingIcon: Icons.info_outline,
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: AppTokens.space24),
 
               // Danger action kept clearly separate
@@ -359,9 +404,16 @@ class SettingsScreen extends ConsumerWidget {
               const DisclaimerBanner(compact: true),
               const SizedBox(height: AppTokens.space8),
               Center(
-                child: Text(
-                  '${AppConfig.appName} v1.0.0',
-                  style: theme.textTheme.labelSmall,
+                child: TextButton(
+                  onPressed: () =>
+                      ref.read(playEcosystemProvider).openSamyuktWebsite(),
+                  child: Text(
+                    'Made with care by Samyukt',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: AppTokens.space16),
