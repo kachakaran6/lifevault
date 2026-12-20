@@ -58,3 +58,7 @@ supply-key.json
 .env
 .env.*
 !.env.example
+
+# Play Console API key (never commit)
+api-key.json
+app.json
