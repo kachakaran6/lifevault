@@ -1,0 +1,241 @@
+default_platform(:android)
+
+def project_root
+  File.expand_path("../..", __dir__)
+end
+
+# Step 2: Google Play Service Account Key Resolution
+def resolve_play_store_json_key
+  candidates = [
+    ENV["PLAY_STORE_JSON_KEY"],
+    File.join(__dir__, "api-key.json"),
+    File.join(project_root, "app.json"),
+    File.join(project_root, "api-key.json"),
+  ].compact.reject(&:empty?)
+
+  found = candidates.find { |path| File.exist?(path) }
+  return found if found
+
+  UI.user_error!(<<~MSG)
+    Google Play service account JSON key not found.
+    Checked in order:
+      1. ENV["PLAY_STORE_JSON_KEY"]
+      2. android/fastlane/api-key.json
+      3. #{File.join(project_root, "app.json")}
+      4. #{File.join(project_root, "api-key.json")}
+    Place your Play Console service-account JSON at one of these paths (never commit it to Git).
+  MSG
+end
+
+# Auto-increment patch & minor every 10 builds:
+#   1 -> 1.0.1+1, 10 -> 1.0.10+10, 11 -> 1.1.1+11, 20 -> 1.1.10+20, 21 -> 1.2.1+21
+def compute_version_name(major, build_num)
+  minor = (build_num - 1) / 10
+  patch = ((build_num - 1) % 10) + 1
+  "#{major}.#{minor}.#{patch}"
+end
+
+# Step 3: Automatic Version & Build Number Manager
+def get_target_build_number(options = {})
+  pubspec_path = File.join(project_root, "pubspec.yaml")
+  UI.user_error!("pubspec.yaml not found at #{pubspec_path}") unless File.exist?(pubspec_path)
+
+  content = File.read(pubspec_path)
+  match = content.match(/^version:\s*(\d+)\.\d+\.\d+\+(\d+)/)
+  UI.user_error!("Could not parse 'version: X.Y.Z+BUILD' in pubspec.yaml") unless match
+
+  major = match[1].to_i
+  current_build = match[2].to_i
+  default_next = current_build + 1
+
+  override = options[:build_number] || options[:version_code]
+  target_build = if override && !override.to_s.strip.empty?
+    override.to_i
+  elsif UI.interactive? && !ENV["CI"]
+    answer = UI.input("Enter build number (default #{default_next}): ").strip
+    answer.empty? ? default_next : answer.to_i
+  else
+    default_next
+  end
+
+  UI.user_error!("Build number must be >= 1 (got #{target_build})") if target_build < 1
+
+  new_version_name = compute_version_name(major, target_build)
+  new_version_line = "version: #{new_version_name}+#{target_build}"
+  updated = content.sub(/^version:\s*[^\r\n]+/, new_version_line)
+  File.write(pubspec_path, updated)
+
+  UI.success("Updated pubspec.yaml -> #{new_version_line}")
+  { build_num: target_build, version_name: new_version_name }
+end
+
+# Step 4: Flutter Build Helpers
+def build_flutter_aab(build_num, version_name)
+  Dir.chdir(project_root) do
+    sh("flutter build appbundle --release --build-name=#{version_name} --build-number=#{build_num}")
+    aab_path = File.join(project_root, "build/app/outputs/bundle/release/app-release.aab")
+    UI.user_error!("Expected AAB not found at #{aab_path}") unless File.exist?(aab_path)
+    aab_path
+  end
+end
+
+def build_flutter_apk(build_num, version_name)
+  Dir.chdir(project_root) do
+    sh("flutter build apk --release --build-name=#{version_name} --build-number=#{build_num}")
+    apk_path = File.join(project_root, "build/app/outputs/flutter-apk/app-release.apk")
+    UI.user_error!("Expected APK not found at #{apk_path}") unless File.exist?(apk_path)
+    apk_path
+  end
+end
+
+# Step 5: Automated Git Archiving Helper
+def git_version_backup(build_num, track_name)
+  root_dir = File.expand_path("../..", __dir__)
+  pubspec_path = File.join(root_dir, "pubspec.yaml")
+  version_name = "1.0.0"
+  if File.exist?(pubspec_path)
+    content = File.read(pubspec_path)
+    if (match = content.match(/^version:\s*([^\s+]+)\+(\d+)/))
+      version_name = match[1]
+    end
+  end
+  version_str = "#{version_name}+#{build_num}"
+  version_branch = "v#{build_num}"
+  version_tag = "v#{version_str}"
+
+  UI.message("Running automatic Git backup for version #{version_str}...")
+  Dir.chdir(root_dir) do
+    current_branch = `git rev-parse --abbrev-ref HEAD`.strip
+    current_branch = "main" if current_branch.empty? || current_branch == "HEAD"
+
+    sh("git add -A")
+    has_staged_changes = !system("git diff --cached --quiet")
+    if has_staged_changes
+      commit_msg = "chore(release): publish build ##{build_num} (#{version_str}) to #{track_name} [skip ci]"
+      sh("git commit -m \"#{commit_msg}\"")
+      UI.success("Created release commit on branch '#{current_branch}'")
+    else
+      UI.message("Working directory clean, no uncommitted changes.")
+    end
+
+    UI.message("Pushing current branch '#{current_branch}' to origin...")
+    begin
+      sh("git push origin #{current_branch}")
+      UI.success("Pushed branch '#{current_branch}' to origin!")
+    rescue => ex
+      UI.important("Note: Could not push current branch to origin: #{ex.message}")
+    end
+
+    UI.message("Creating dedicated version branch '#{version_branch}'...")
+    sh("git branch -f #{version_branch} HEAD")
+    begin
+      sh("git push -f origin #{version_branch}")
+      UI.success("Dedicated version branch '#{version_branch}' pushed to GitHub!")
+    rescue => ex
+      UI.important("Failed to push version branch '#{version_branch}': #{ex.message}")
+    end
+
+    UI.message("Creating release tag '#{version_tag}'...")
+    sh("git tag -f -a \"#{version_tag}\" -m \"Release #{version_str} published to Google Play #{track_name}\"")
+    begin
+      sh("git push -f origin \"#{version_tag}\"")
+      UI.success("Release tag '#{version_tag}' pushed to GitHub!")
+    rescue => ex
+      UI.important("Failed to push tag '#{version_tag}': #{ex.message}")
+    end
+
+    UI.success("Git version archiving complete! Branch '#{version_branch}' & Tag '#{version_tag}' are permanently accessible on GitHub.")
+  end
+end
+
+platform :android do
+  desc "Run Flutter tests"
+  lane :test do
+    Dir.chdir(project_root) do
+      sh("flutter test")
+    end
+  end
+
+  desc "Build release AAB without uploading"
+  lane :build do |options|
+    ver = get_target_build_number(options)
+    build_flutter_aab(ver[:build_num], ver[:version_name])
+  end
+
+  desc "Build release APK without uploading"
+  lane :build_apk do |options|
+    ver = get_target_build_number(options)
+    build_flutter_apk(ver[:build_num], ver[:version_name])
+  end
+
+  desc "Build & upload AAB to Google Play Internal Testing + archive Git version"
+  lane :internal do |options|
+    json_key = resolve_play_store_json_key
+    ver = get_target_build_number(options)
+    aab_path = build_flutter_aab(ver[:build_num], ver[:version_name])
+    upload_to_play_store(
+      track: "internal",
+      aab: aab_path,
+      json_key: json_key,
+    )
+    git_version_backup(ver[:build_num], "Internal")
+  end
+
+  desc "Build & upload AAB to Google Play Closed Testing (default Alpha-1) + archive Git version"
+  lane :closed do |options|
+    json_key = resolve_play_store_json_key
+    track_name = options[:track] || "Alpha-1"
+    ver = get_target_build_number(options)
+    aab_path = build_flutter_aab(ver[:build_num], ver[:version_name])
+    upload_to_play_store(
+      track: track_name,
+      aab: aab_path,
+      json_key: json_key,
+    )
+    git_version_backup(ver[:build_num], track_name)
+  end
+
+  desc "Build & upload AAB to Google Play Beta track + archive Git version"
+  lane :beta do |options|
+    json_key = resolve_play_store_json_key
+    ver = get_target_build_number(options)
+    aab_path = build_flutter_aab(ver[:build_num], ver[:version_name])
+    upload_to_play_store(
+      track: "beta",
+      aab: aab_path,
+      json_key: json_key,
+    )
+    git_version_backup(ver[:build_num], "Beta")
+  end
+
+  desc "Build & upload AAB to Google Play Production track (optional rollout) + archive Git version"
+  lane :production do |options|
+    json_key = resolve_play_store_json_key
+    ver = get_target_build_number(options)
+    aab_path = build_flutter_aab(ver[:build_num], ver[:version_name])
+    params = {
+      track: "production",
+      aab: aab_path,
+      json_key: json_key,
+    }
+    params[:rollout] = options[:rollout].to_s if options[:rollout]
+    upload_to_play_store(params)
+    git_version_backup(ver[:build_num], "Production")
+  end
+
+  desc "Promote existing Internal build to Closed Testing (Alpha-1) without rebuilding"
+  lane :promote_to_closed do |options|
+    json_key = resolve_play_store_json_key
+    dest_track = options[:track] || "Alpha-1"
+    upload_to_play_store(
+      track: "internal",
+      track_promote_to: dest_track,
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      json_key: json_key,
+    )
+  end
+end
