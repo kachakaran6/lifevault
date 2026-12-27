@@ -11,46 +11,78 @@ import '../../core/utils/os_handoff.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 
-/// High-contrast Emergency Mode: huge readable text (24sp+), fixed colours,
+/// High-contrast Emergency Mode: huge readable text, fixed semantic colours,
 /// no settings or menus, top 3 essentials visible immediately without scrolling.
 class EmergencyScreen extends ConsumerWidget {
   const EmergencyScreen({super.key, this.personId});
 
   final String? personId;
 
+  AppTopBar _emergencyBar(BuildContext context) {
+    return AppTopBar(
+      automaticallyImplyLeading: false,
+      showBottomBorder: false,
+      title: 'EMERGENCY MODE',
+      backgroundColor: AppTokens.emergencyRed,
+      foregroundColor: Colors.white,
+      titleWidget: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.emergency_outlined, color: Colors.white, size: 22),
+          SizedBox(width: AppTokens.space8),
+          Flexible(
+            child: Text(
+              'EMERGENCY MODE',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          onPressed: () => context.go('/home'),
+          icon: const Icon(Icons.close, color: Colors.white, size: 22),
+          label: const Text(
+            'Exit',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profilesAsync = ref.watch(profilesProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC);
 
     return profilesAsync.when(
       loading: () => const Scaffold(
         body: LoadingStateView(message: 'Loading emergency summary...'),
       ),
       error: (_, _) => Scaffold(
-        appBar: const AppTopBar(
-          title: 'EMERGENCY MODE',
-          backgroundColor: AppTokens.emergencyRed,
-          foregroundColor: Colors.white,
-        ),
+        backgroundColor: pageBg,
+        appBar: _emergencyBar(context),
         body: const ErrorStateView(message: 'Could not load profiles.'),
       ),
       data: (profiles) {
         if (profiles.isEmpty) {
           return Scaffold(
-            appBar: AppTopBar(
-              title: 'EMERGENCY MODE',
-              backgroundColor: AppTokens.emergencyRed,
-              foregroundColor: Colors.white,
-              actions: [
-                TextButton(
-                  onPressed: () => context.go('/home'),
-                  child: const Text(
-                    'Exit',
-                    style: TextStyle(color: Colors.white, fontSize: 16),
-                  ),
-                ),
-              ],
-            ),
+            backgroundColor: pageBg,
+            appBar: _emergencyBar(context),
             body: EmptyState(
               icon: Icons.emergency_outlined,
               title: 'No profiles yet',
@@ -65,30 +97,8 @@ class EmergencyScreen extends ConsumerWidget {
         final summaryAsync = ref.watch(emergencySummaryProvider(selectedId));
 
         return Scaffold(
-          backgroundColor: Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF09090B)
-              : Colors.white,
-          appBar: AppTopBar(
-            automaticallyImplyLeading: false,
-            title: 'EMERGENCY MODE',
-            backgroundColor: AppTokens.emergencyRed,
-            foregroundColor: Colors.white,
-            actions: [
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
-                onPressed: () => context.go('/home'),
-                icon: const Icon(Icons.close, color: Colors.white, size: 22),
-                label: const Text(
-                  'Exit',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          backgroundColor: pageBg,
+          appBar: _emergencyBar(context),
           body: Column(
             children: [
               if (profiles.length > 1)
@@ -96,11 +106,18 @@ class EmergencyScreen extends ConsumerWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTokens.screenPadding,
-                    vertical: AppTokens.space8,
+                    vertical: AppTokens.space12,
                   ),
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF18181B)
-                      : AppTokens.emergencyRedContainerLight,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF18181B) : Colors.white,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF27272A)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                  ),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -110,10 +127,11 @@ class EmergencyScreen extends ConsumerWidget {
                           padding: const EdgeInsets.only(
                             right: AppTokens.space8,
                           ),
-                          child: AppFilterChip(
+                          child: _EmergencyProfilePill(
                             label: p.name,
                             selected: selected,
-                            onSelected: () => context.go('/emergency/${p.id}'),
+                            isDark: isDark,
+                            onTap: () => context.go('/emergency/${p.id}'),
                           ),
                         );
                       }).toList(),
@@ -137,6 +155,60 @@ class EmergencyScreen extends ConsumerWidget {
   }
 }
 
+class _EmergencyProfilePill extends StatelessWidget {
+  const _EmergencyProfilePill({
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = selected
+        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+        : (isDark ? const Color(0xFF27272A) : const Color(0xFFF1F5F9));
+    final fg = selected
+        ? (isDark ? const Color(0xFF09090B) : Colors.white)
+        : (isDark ? Colors.white : const Color(0xFF0F172A));
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.space16,
+              vertical: AppTokens.space8,
+            ),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmergencyBody extends StatelessWidget {
   const _EmergencyBody({required this.summary});
   final EmergencySummary summary;
@@ -149,71 +221,114 @@ class _EmergencyBody extends StatelessWidget {
     final age = AppFormatters.calculateAgeYears(dob) ?? p.approximateAge;
 
     final fg = isDark ? Colors.white : const Color(0xFF0A0A0A);
-    final muted = isDark ? const Color(0xFFD4D4D8) : const Color(0xFF27272A);
-    final cardBg = isDark ? const Color(0xFF18181B) : const Color(0xFFF8FAFC);
-    final border = isDark ? const Color(0xFF52525B) : const Color(0xFFCBD5E1);
+    final muted = isDark ? const Color(0xFFD4D4D8) : const Color(0xFF334155);
+    final cardBg = isDark ? const Color(0xFF18181B) : Colors.white;
+    final border = isDark ? const Color(0xFF3F3F46) : const Color(0xFFCBD5E1);
     final alertBg = isDark
         ? AppTokens.emergencyRedContainerDark
         : AppTokens.emergencyRedContainerLight;
+    final greenBg = isDark ? AppTokens.careGreenDark : AppTokens.careGreenLight;
 
     return ListView(
       padding: const EdgeInsets.all(AppTokens.screenPadding),
       children: [
-        // 1. NAME (huge, immediately visible)
-        _HighContrastCard(
-          bg: cardBg,
-          border: AppTokens.emergencyRed,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                p.name,
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                  color: fg,
+        // 1. NAME (huge, immediately visible, clean left red accent stripe)
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+            border: Border.all(color: border, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 6, color: AppTokens.emergencyRed),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppTokens.cardPadding),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.name,
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                            letterSpacing: -0.4,
+                            color: fg,
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.space4),
+                        Text(
+                          [
+                            if (dob != null)
+                              '${AppFormatters.formatDate(dob)}${age != null ? ' ($age yrs)' : ''}'
+                            else if (age != null)
+                              'Approx. $age yrs'
+                            else
+                              'Age: Not provided',
+                            if (p.gender != null && p.gender!.isNotEmpty)
+                              p.gender!,
+                          ].join(' · '),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: muted,
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.space4),
+                        Text(
+                          'Updated ${AppFormatters.formatIsoDate(p.updatedAt)}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppTokens.space4),
-              Text(
-                [
-                  if (dob != null)
-                    '${AppFormatters.formatDate(dob)}${age != null ? ' ($age yrs)' : ''}'
-                  else if (age != null)
-                    'Approx. $age yrs'
-                  else
-                    'Age: Not provided',
-                  if (p.gender != null) p.gender!,
-                ].join(' · '),
-                style: TextStyle(fontSize: 16, color: muted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Updated ${AppFormatters.formatIsoDate(p.updatedAt)}',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: muted,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppTokens.cardGap),
 
-        // 2. BLOOD GROUP (huge 28sp)
+        // 2. BLOOD GROUP (high-contrast pill badge)
         _HighContrastCard(
-          bg: alertBg,
-          border: AppTokens.emergencyRed,
+          bg: p.isBloodGroupKnown ? alertBg : cardBg,
+          border: p.isBloodGroupKnown ? AppTokens.emergencyRed : border,
+          borderWidth: p.isBloodGroupKnown ? 2 : 1.5,
           child: Row(
             children: [
-              const Icon(
-                Icons.bloodtype_outlined,
-                size: 36,
-                color: AppTokens.emergencyRed,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.space16,
+                  vertical: AppTokens.space12,
+                ),
+                decoration: BoxDecoration(
+                  color: p.isBloodGroupKnown
+                      ? AppTokens.emergencyRed
+                      : (isDark
+                            ? const Color(0xFF27272A)
+                            : const Color(0xFFE2E8F0)),
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                ),
+                child: Text(
+                  p.isBloodGroupKnown ? p.bloodGroup : '?',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    color: p.isBloodGroupKnown ? Colors.white : fg,
+                  ),
+                ),
               ),
-              const SizedBox(width: AppTokens.space12),
+              const SizedBox(width: AppTokens.space16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,26 +338,25 @@ class _EmergencyBody extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: muted,
+                        letterSpacing: 0.6,
+                        color: p.isBloodGroupKnown
+                            ? AppTokens.emergencyRed
+                            : muted,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       p.isBloodGroupKnown
-                          ? p.bloodGroup
+                          ? (p.bloodGroupConfirmed
+                                ? 'Confirmed by user'
+                                : 'User-entered')
                           : 'Unknown / Not tested',
                       style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                         color: fg,
                       ),
                     ),
-                    if (p.isBloodGroupKnown)
-                      Text(
-                        p.bloodGroupConfirmed
-                            ? 'Confirmed by user'
-                            : 'User-entered',
-                        style: TextStyle(fontSize: 14, color: muted),
-                      ),
                   ],
                 ),
               ),
@@ -251,50 +365,124 @@ class _EmergencyBody extends StatelessWidget {
         ),
         const SizedBox(height: AppTokens.cardGap),
 
-        // 3. ALLERGIES (top 3 visible without scrolling)
+        // 3. ALLERGIES (top 3 essentials visible immediately)
         _HighContrastCard(
-          bg: summary.allergies.isNotEmpty ? alertBg : cardBg,
+          bg: summary.allergies.isNotEmpty
+              ? alertBg
+              : (p.allergyStatus == AllergyStatus.confirmedNone
+                    ? greenBg
+                    : cardBg),
           border: summary.allergies.isNotEmpty
               ? AppTokens.emergencyRed
-              : border,
+              : (p.allergyStatus == AllergyStatus.confirmedNone
+                    ? AppTokens.careGreen
+                    : border),
+          borderWidth: summary.allergies.isNotEmpty ? 2 : 1.5,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'ALLERGIES',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppTokens.emergencyRed,
-                ),
+              Row(
+                children: [
+                  Icon(
+                    summary.allergies.isNotEmpty
+                        ? Icons.warning_amber_rounded
+                        : (p.allergyStatus == AllergyStatus.confirmedNone
+                              ? Icons.check_circle_outline
+                              : Icons.help_outline),
+                    size: 20,
+                    color: summary.allergies.isNotEmpty
+                        ? AppTokens.emergencyRed
+                        : (p.allergyStatus == AllergyStatus.confirmedNone
+                              ? AppTokens.careGreen
+                              : muted),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                  Text(
+                    'ALLERGIES',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: summary.allergies.isNotEmpty
+                          ? AppTokens.emergencyRed
+                          : (p.allergyStatus == AllergyStatus.confirmedNone
+                                ? AppTokens.careGreen
+                                : muted),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppTokens.space4),
+              const SizedBox(height: AppTokens.space8),
               if (summary.allergies.isEmpty)
                 Text(
                   p.allergyStatus == AllergyStatus.confirmedNone
                       ? 'No known allergies (confirmed)'
                       : 'Unknown / Not recorded',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
                 )
               else
-                ...summary.allergies.map(
-                  (a) => Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      '${a.substance} (${a.severity.label})'
-                      '${a.reaction != null ? ' — ${a.reaction}' : ''}',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
+                ...summary.allergies.asMap().entries.map((entry) {
+                  final a = entry.value;
+                  final isLast = entry.key == summary.allergies.length - 1;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: AppTokens.space8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              a.substance,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: fg,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTokens.emergencyRed,
+                                borderRadius: BorderRadius.circular(
+                                  AppTokens.radiusSm,
+                                ),
+                              ),
+                              child: Text(
+                                a.severity.label.toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (a.reaction != null && a.reaction!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Reaction: ${a.reaction}',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                ),
+                  );
+                }),
             ],
           ),
         ),
@@ -303,6 +491,7 @@ class _EmergencyBody extends StatelessWidget {
         // 4. CONDITIONS
         _EmergencySection(
           title: 'CONDITIONS',
+          icon: Icons.monitor_heart_outlined,
           bg: cardBg,
           border: border,
           fg: fg,
@@ -321,7 +510,7 @@ class _EmergencyBody extends StatelessWidget {
                           child: Text(
                             '• ${c.name} (${c.status.label})',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w600,
                               color: fg,
                             ),
@@ -336,6 +525,7 @@ class _EmergencyBody extends StatelessWidget {
         // 5. CURRENT MEDICINES
         _EmergencySection(
           title: 'CURRENT MEDICINES',
+          icon: Icons.medication_outlined,
           bg: cardBg,
           border: border,
           fg: fg,
@@ -357,7 +547,7 @@ class _EmergencyBody extends StatelessWidget {
                             '${m.dose != null ? ' · ${m.dose}' : ''}'
                             '${m.frequency != null ? ' · ${m.frequency}' : ''}',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w600,
                               color: fg,
                             ),
@@ -372,6 +562,7 @@ class _EmergencyBody extends StatelessWidget {
         // 6. EMERGENCY CONTACTS (big one-tap Call & SMS)
         _EmergencySection(
           title: 'EMERGENCY CONTACTS',
+          icon: Icons.contact_phone_outlined,
           bg: cardBg,
           border: border,
           fg: fg,
@@ -383,9 +574,16 @@ class _EmergencyBody extends StatelessWidget {
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: summary.emergencyContacts.map((c) {
+                  children: summary.emergencyContacts.asMap().entries.map((
+                    entry,
+                  ) {
+                    final c = entry.value;
+                    final isLast =
+                        entry.key == summary.emergencyContacts.length - 1;
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: AppTokens.space16),
+                      padding: EdgeInsets.only(
+                        bottom: isLast ? 0 : AppTokens.space16,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -393,7 +591,7 @@ class _EmergencyBody extends StatelessWidget {
                             '${c.name}'
                             '${c.relationshipType != null ? ' (${c.relationshipType})' : ''}',
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 21,
                               fontWeight: FontWeight.w700,
                               color: fg,
                             ),
@@ -401,7 +599,7 @@ class _EmergencyBody extends StatelessWidget {
                           SelectableText(
                             c.phone,
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w600,
                               color: muted,
                             ),
@@ -452,6 +650,10 @@ class _EmergencyBody extends StatelessWidget {
                               ),
                             ],
                           ),
+                          if (!isLast) ...[
+                            const SizedBox(height: AppTokens.space16),
+                            Divider(color: border),
+                          ],
                         ],
                       ),
                     );
@@ -463,6 +665,7 @@ class _EmergencyBody extends StatelessWidget {
         // 7. PREFERRED HOSPITAL
         _EmergencySection(
           title: 'PREFERRED HOSPITAL',
+          icon: Icons.local_hospital_outlined,
           bg: cardBg,
           border: border,
           fg: fg,
@@ -474,17 +677,22 @@ class _EmergencyBody extends StatelessWidget {
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: summary.savedHospitals.map((h) {
+                  children: summary.savedHospitals.asMap().entries.map((entry) {
+                    final h = entry.value;
+                    final isLast =
+                        entry.key == summary.savedHospitals.length - 1;
                     final phone = h.emergencyPhone ?? h.phone;
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: AppTokens.space12),
+                      padding: EdgeInsets.only(
+                        bottom: isLast ? 0 : AppTokens.space12,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
                             h.name,
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 21,
                               fontWeight: FontWeight.w700,
                               color: fg,
                             ),
@@ -550,6 +758,10 @@ class _EmergencyBody extends StatelessWidget {
                                 ),
                             ],
                           ),
+                          if (!isLast) ...[
+                            const SizedBox(height: AppTokens.space12),
+                            Divider(color: border),
+                          ],
                         ],
                       ),
                     );
@@ -558,10 +770,11 @@ class _EmergencyBody extends StatelessWidget {
         ),
         const SizedBox(height: AppTokens.cardGap),
 
-        // Additional PRD details kept cleanly below the core essentials
+        // 8. PRIMARY DOCTOR
         if (summary.primaryDoctor != null) ...[
           _EmergencySection(
             title: 'PRIMARY DOCTOR',
+            icon: Icons.medical_services_outlined,
             bg: cardBg,
             border: border,
             fg: fg,
@@ -604,10 +817,12 @@ class _EmergencyBody extends StatelessWidget {
           const SizedBox(height: AppTokens.cardGap),
         ],
 
+        // 9. NOTES & SURGERIES
         if (summary.events.isNotEmpty ||
             (p.notes != null && p.notes!.isNotEmpty)) ...[
           _EmergencySection(
             title: 'NOTES & SURGERIES',
+            icon: Icons.healing_outlined,
             bg: cardBg,
             border: border,
             fg: fg,
@@ -632,9 +847,11 @@ class _EmergencyBody extends StatelessWidget {
           const SizedBox(height: AppTokens.cardGap),
         ],
 
+        // 10. INSURANCE
         if (summary.insurancePolicies.isNotEmpty) ...[
           _EmergencySection(
             title: 'INSURANCE',
+            icon: Icons.health_and_safety_outlined,
             bg: cardBg,
             border: border,
             fg: fg,
@@ -670,9 +887,11 @@ class _EmergencyBody extends StatelessWidget {
           const SizedBox(height: AppTokens.cardGap),
         ],
 
+        // 11. RECENT DOCUMENTS
         if (summary.recentDocuments.isNotEmpty) ...[
           _EmergencySection(
             title: 'RECENT DOCUMENTS',
+            icon: Icons.folder_outlined,
             bg: cardBg,
             border: border,
             fg: fg,
@@ -681,9 +900,12 @@ class _EmergencyBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ...summary.recentDocuments.map(
-                  (d) => Text(
-                    '• ${d.title} (${d.category.label})',
-                    style: TextStyle(fontSize: 18, color: fg),
+                  (d) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '• ${d.title} (${d.category.label})',
+                      style: TextStyle(fontSize: 18, color: fg),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppTokens.space8),
@@ -759,11 +981,13 @@ class _HighContrastCard extends StatelessWidget {
     required this.bg,
     required this.border,
     required this.child,
+    this.borderWidth = 1.5,
   });
 
   final Color bg;
   final Color border;
   final Widget child;
+  final double borderWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -773,7 +997,7 @@ class _HighContrastCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-        border: Border.all(color: border, width: 2),
+        border: Border.all(color: border, width: borderWidth),
       ),
       child: child,
     );
@@ -783,6 +1007,7 @@ class _HighContrastCard extends StatelessWidget {
 class _EmergencySection extends StatelessWidget {
   const _EmergencySection({
     required this.title,
+    required this.icon,
     required this.bg,
     required this.border,
     required this.fg,
@@ -791,6 +1016,7 @@ class _EmergencySection extends StatelessWidget {
   });
 
   final String title;
+  final IconData icon;
   final Color bg;
   final Color border;
   final Color fg;
@@ -805,16 +1031,22 @@ class _EmergencySection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-              color: muted,
-            ),
+          Row(
+            children: [
+              Icon(icon, size: 18, color: muted),
+              const SizedBox(width: AppTokens.space8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  color: muted,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppTokens.space8),
+          const SizedBox(height: AppTokens.space12),
           child,
         ],
       ),

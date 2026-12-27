@@ -11,12 +11,12 @@ import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
 import '../../l10n/app_strings.dart';
 
-/// Emergency Contacts directory: uniform layout, single CTA when empty.
+/// Emergency Contacts directory: priority pills, icon badges, form sheet.
 class ContactsScreen extends ConsumerWidget {
   const ContactsScreen({super.key});
   static const _uuid = Uuid();
 
-  Future<void> _showContactDialog(
+  Future<void> _showContactSheet(
     BuildContext context,
     WidgetRef ref, {
     EmergencyContact? existing,
@@ -30,6 +30,8 @@ class ContactsScreen extends ConsumerWidget {
     final addrCtrl = TextEditingController(text: existing?.address ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var priority = existing?.priority ?? 1;
+    String? nameError;
+    String? phoneError;
 
     final profiles = ref.read(profilesProvider).value ?? [];
     final existingLinks = existing != null
@@ -40,110 +42,110 @@ class ContactsScreen extends ConsumerWidget {
     final selectedPersonIds = existingLinks.toSet();
 
     if (!context.mounted) return;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add contact' : 'Edit contact'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name *'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: relCtrl,
-                  decoration: const InputDecoration(labelText: 'Relationship'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Primary phone *',
-                    helperText: AppStrings.helpEmergencyContact,
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: altCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Alternate phone',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                DropdownButtonFormField<int>(
-                  initialValue: priority,
-                  decoration: const InputDecoration(labelText: 'Priority'),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('1 — Primary')),
-                    DropdownMenuItem(value: 2, child: Text('2 — Secondary')),
-                    DropdownMenuItem(value: 3, child: Text('3 — Backup')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => priority = v);
-                  },
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: addrCtrl,
-                  decoration: const InputDecoration(labelText: 'Address'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
-                if (profiles.isNotEmpty) ...[
-                  const SizedBox(height: AppTokens.space12),
-                  const Text('Link to profiles:'),
-                  ...profiles.map(
-                    (p) => CheckboxListTile(
-                      value: selectedPersonIds.contains(p.id),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(p.name),
-                      onChanged: (checked) => setState(() {
-                        if (checked == true) {
-                          selectedPersonIds.add(p.id);
-                        } else {
-                          selectedPersonIds.remove(p.id);
-                        }
-                      }),
-                    ),
-                  ),
-                ],
-              ],
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add contact' : 'Edit contact',
+      subtitle: 'Quick-dial in Emergency Mode',
+      primaryLabel: existing == null ? 'Save contact' : 'Update contact',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Name *',
+              errorText: nameError,
             ),
+            onChanged: (_) {
+              if (nameError != null) setState(() => nameError = null);
+            },
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: relCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Relationship'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: 'Primary phone *',
+              helperText: AppStrings.helpEmergencyContact,
+              errorText: phoneError,
             ),
-            FilledButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty ||
-                    !AppFormatters.isValidPhone(phoneCtrl.text)) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(
-                      content: Text('Enter a name and valid phone number.'),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
+            onChanged: (_) {
+              if (phoneError != null) setState(() => phoneError = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: altCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Alternate phone'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          DropdownButtonFormField<int>(
+            initialValue: priority,
+            decoration: const InputDecoration(labelText: 'Priority'),
+            items: const [
+              DropdownMenuItem(value: 1, child: Text('1 — Primary')),
+              DropdownMenuItem(value: 2, child: Text('2 — Secondary')),
+              DropdownMenuItem(value: 3, child: Text('3 — Backup')),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => priority = v);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: addrCtrl,
+            decoration: const InputDecoration(labelText: 'Address'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Notes'),
+          ),
+          if (profiles.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.space16),
+            Text('Link to profiles', style: Theme.of(ctx).textTheme.labelSmall),
+            ...profiles.map(
+              (p) => CheckboxListTile(
+                value: selectedPersonIds.contains(p.id),
+                contentPadding: EdgeInsets.zero,
+                title: Text(p.name),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    selectedPersonIds.add(p.id);
+                  } else {
+                    selectedPersonIds.remove(p.id);
+                  }
+                }),
+              ),
             ),
           ],
-        ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        var valid = true;
+        if (nameCtrl.text.trim().isEmpty) {
+          nameError = 'Please enter a contact name.';
+          valid = false;
+        }
+        if (!AppFormatters.isValidPhone(phoneCtrl.text)) {
+          phoneError = 'Enter a valid phone number (7–15 digits).';
+          valid = false;
+        }
+        if (!valid) {
+          setState(() {});
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -178,10 +180,17 @@ class ContactsScreen extends ConsumerWidget {
     }
   }
 
+  String _priorityLabel(int p) => switch (p) {
+    1 => 'Primary',
+    2 => 'Secondary',
+    _ => 'Backup',
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contactsAsync = ref.watch(contactsProvider);
     final hasItems = contactsAsync.value?.isNotEmpty == true;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: const AppTopBar(
@@ -193,7 +202,7 @@ class ContactsScreen extends ConsumerWidget {
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add contact',
-              onPressed: () => _showContactDialog(context, ref),
+              onPressed: () => _showContactSheet(context, ref),
               child: const Icon(Icons.add),
             )
           : null,
@@ -209,7 +218,7 @@ class ContactsScreen extends ConsumerWidget {
               message:
                   '${AppStrings.helpContacts.what}\n${AppStrings.helpContacts.add}',
               actionLabel: 'Add contact',
-              onAction: () => _showContactDialog(context, ref),
+              onAction: () => _showContactSheet(context, ref),
             );
           }
 
@@ -230,22 +239,23 @@ class ContactsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        const IconBadge(icon: Icons.contact_phone_outlined),
+                        const SizedBox(width: AppTokens.space12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                c.name,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
+                              Text(c.name, style: theme.textTheme.titleMedium),
+                              const SizedBox(height: 2),
                               Text(
                                 [
-                                  'Priority ${c.priority}',
+                                  _priorityLabel(c.priority),
                                   if (c.relationshipType != null)
                                     c.relationshipType!,
                                 ].join(' · '),
-                                style: Theme.of(context).textTheme.labelSmall,
+                                style: theme.textTheme.labelSmall,
                               ),
                             ],
                           ),
@@ -254,7 +264,7 @@ class ContactsScreen extends ConsumerWidget {
                           tooltip: 'Edit',
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () =>
-                              _showContactDialog(context, ref, existing: c),
+                              _showContactSheet(context, ref, existing: c),
                         ),
                         IconButton(
                           tooltip: 'Delete',
@@ -275,11 +285,12 @@ class ContactsScreen extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppTokens.space4),
+                    const SizedBox(height: AppTokens.space12),
                     SelectableText(
                       c.phone,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      style: theme.textTheme.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: AppTokens.space12),

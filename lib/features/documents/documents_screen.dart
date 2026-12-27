@@ -15,7 +15,7 @@ import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
 import '../../l10n/app_strings.dart';
 
-/// Encrypted Medical Document Vault: scrollable chips, single CTA when empty.
+/// Encrypted Medical Document Vault: scrollable chips, file-type badges, form sheets.
 class DocumentsScreen extends ConsumerStatefulWidget {
   const DocumentsScreen({super.key, this.initialPersonId});
 
@@ -85,7 +85,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     }
 
     if (!mounted) return;
-    final metadata = await _showMetadataDialog(
+    final metadata = await _showMetadataSheet(
       profiles: profiles,
       initialTitle: picked.name.replaceAll(RegExp(r'\.[^.]+$'), ''),
       initialPersonId: _selectedPersonId ?? profiles.first.id,
@@ -131,7 +131,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     }
   }
 
-  Future<_DocMetadata?> _showMetadataDialog({
+  Future<_DocMetadata?> _showMetadataSheet({
     required List<PersonProfile> profiles,
     required String initialTitle,
     required String initialPersonId,
@@ -145,81 +145,75 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     final notesCtrl = TextEditingController(text: initialNotes ?? '');
     var personId = initialPersonId;
     var category = initialCategory;
+    String? titleError;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(isEdit ? 'Edit document details' : 'Document details'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title *'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                if (!isEdit)
-                  DropdownButtonFormField<String>(
-                    initialValue: personId,
-                    decoration: const InputDecoration(labelText: 'Person'),
-                    items: profiles
-                        .map(
-                          (p) => DropdownMenuItem(
-                            value: p.id,
-                            child: Text(p.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => personId = v);
-                    },
-                  ),
-                const SizedBox(height: AppTokens.space12),
-                DropdownButtonFormField<DocumentCategory>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: DocumentCategory.values
-                      .map(
-                        (c) => DropdownMenuItem(value: c, child: Text(c.label)),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => category = v);
-                  },
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: dateCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Document date (YYYY-MM-DD)',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
-              ],
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: isEdit ? 'Edit document details' : 'Document details',
+      subtitle: 'Encrypted locally inside your vault',
+      primaryLabel: isEdit ? 'Update' : 'Save document',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: titleCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Title *',
+              errorText: titleError,
             ),
+            onChanged: (_) {
+              if (titleError != null) setState(() => titleError = null);
+            },
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
+          if (!isEdit) ...[
+            const SizedBox(height: AppTokens.space12),
+            DropdownButtonFormField<String>(
+              initialValue: personId,
+              decoration: const InputDecoration(labelText: 'Person'),
+              items: profiles
+                  .map(
+                    (p) => DropdownMenuItem(value: p.id, child: Text(p.name)),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => personId = v);
               },
-              child: Text(isEdit ? 'Update' : 'Save'),
             ),
           ],
-        ),
+          const SizedBox(height: AppTokens.space12),
+          DropdownButtonFormField<DocumentCategory>(
+            initialValue: category,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items: DocumentCategory.values
+                .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setState(() => category = v);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: dateCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Document date (YYYY-MM-DD)',
+            ),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Notes'),
+          ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (titleCtrl.text.trim().isEmpty) {
+          setState(() => titleError = 'Please enter a document title.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved != true) return null;
@@ -313,6 +307,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     final profiles = ref.watch(profilesProvider).value ?? [];
     final profileMap = {for (final p in profiles) p.id: p.name};
     final vaultBytes = ref.watch(vaultStorageBytesProvider).value ?? 0;
+    final theme = Theme.of(context);
 
     final filteredDocs = (docsAsync.value ?? []).where((d) {
       if (_selectedPersonId != null && d.personId != _selectedPersonId) {
@@ -343,7 +338,6 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           HelpIconButton(title: 'Documents', help: AppStrings.helpDocuments),
         ],
       ),
-      // Show floating "+" ONLY when documents already exist.
       floatingActionButton: hasDocs
           ? FloatingActionButton(
               tooltip: 'Import document',
@@ -353,7 +347,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           : null,
       body: Column(
         children: [
-          // Fully visible horizontal scrollable filter chips
+          // Horizontal scrollable category chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(
@@ -388,45 +382,67 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             ),
           ),
 
-          // Small status line + person filter + sort toggle
+          // Clean metadata toolbar
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppTokens.screenPadding,
+              vertical: AppTokens.space4,
             ),
             child: Row(
               children: [
                 if (profiles.length > 1) ...[
-                  DropdownButton<String?>(
-                    value: _selectedPersonId,
-                    underline: const SizedBox.shrink(),
-                    hint: const Text('All people'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('All people'),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTokens.space12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                      border: Border.all(color: theme.colorScheme.outline),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String?>(
+                        value: _selectedPersonId,
+                        isDense: true,
+                        hint: const Text('All people'),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All people'),
+                          ),
+                          ...profiles.map(
+                            (p) => DropdownMenuItem<String?>(
+                              value: p.id,
+                              child: Text(p.name),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => _selectedPersonId = v),
                       ),
-                      ...profiles.map(
-                        (p) => DropdownMenuItem<String?>(
-                          value: p.id,
-                          child: Text(p.name),
-                        ),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => _selectedPersonId = v),
+                    ),
                   ),
                   const SizedBox(width: AppTokens.space8),
                 ],
                 Expanded(
                   child: Text(
                     'Vault · ${AppFormatters.formatBytes(vaultBytes)}',
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: theme.textTheme.labelSmall,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                TextButton.icon(
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTokens.space12,
+                      vertical: 6,
+                    ),
+                    side: BorderSide(color: theme.colorScheme.outline),
+                  ),
                   onPressed: () => setState(
                     () => _sortByDocumentDate = !_sortByDocumentDate,
                   ),
-                  icon: const Icon(Icons.sort, size: 20),
+                  icon: const Icon(Icons.sort, size: 18),
                   label: Text(
                     _sortByDocumentDate ? 'Doc date' : 'Import date',
                     style: const TextStyle(fontSize: 14),
@@ -467,16 +483,24 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       const SizedBox(height: AppTokens.cardGap),
                   itemBuilder: (ctx, i) {
                     final doc = filteredDocs[i];
+                    final isDark = theme.brightness == Brightness.dark;
+                    final pdfBg = isDark
+                        ? AppTokens.emergencyRedContainerDark
+                        : AppTokens.emergencyRedContainerLight;
                     return ListCard(
                       onTap: () => _previewDocument(doc),
                       child: Row(
                         children: [
-                          Icon(
-                            doc.isPdf
+                          IconBadge(
+                            icon: doc.isPdf
                                 ? Icons.picture_as_pdf_outlined
                                 : Icons.image_outlined,
-                            size: 28,
-                            color: Theme.of(context).colorScheme.primary,
+                            color: doc.isPdf
+                                ? AppTokens.emergencyRed
+                                : theme.colorScheme.primary,
+                            backgroundColor: doc.isPdf
+                                ? pdfBg
+                                : theme.colorScheme.primaryContainer,
                           ),
                           const SizedBox(width: AppTokens.space12),
                           Expanded(
@@ -485,20 +509,18 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                               children: [
                                 Text(
                                   doc.title,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
+                                  style: theme.textTheme.titleMedium,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${doc.category.label} · ${profileMap[doc.personId] ?? 'Unknown'}',
-                                  style: Theme.of(context).textTheme.labelSmall,
+                                  style: theme.textTheme.labelSmall,
                                 ),
                                 Text(
                                   '${AppFormatters.formatBytes(doc.sizeBytes)} · Doc ${AppFormatters.formatIsoDate(doc.documentDate, fallback: 'Undated')}',
-                                  style: Theme.of(context).textTheme.labelSmall,
+                                  style: theme.textTheme.labelSmall,
                                 ),
                               ],
                             ),
@@ -510,7 +532,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                               } else if (value == 'export') {
                                 await _exportDocument(doc);
                               } else if (value == 'edit') {
-                                final updated = await _showMetadataDialog(
+                                final updated = await _showMetadataSheet(
                                   profiles: profiles,
                                   initialTitle: doc.title,
                                   initialPersonId: doc.personId,

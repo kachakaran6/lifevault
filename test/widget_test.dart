@@ -188,4 +188,93 @@ void main() {
       expect(find.text('Encrypted folder'), findsOneWidget);
     },
   );
+
+  testWidgets('HeroEmergencyButton, IconBadge, and BrandLogo render cleanly', (
+    tester,
+  ) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(
+          brightness: Brightness.light,
+          accent: AppAccentId.ocean,
+        ),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const BrandLogo(horizontal: true),
+              const IconBadge(icon: Icons.folder_outlined),
+              const SectionEyebrow('Quick access'),
+              HeroEmergencyButton(onPressed: () => tapped = true),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('LifeVault'), findsOneWidget);
+    expect(find.text('QUICK ACCESS'), findsOneWidget);
+    expect(find.text('EMERGENCY MODE'), findsOneWidget);
+    await tester.tap(find.text('EMERGENCY MODE'));
+    await tester.pump();
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('showAppFormSheet opens and validates inline before closing', (
+    tester,
+  ) async {
+    final ctrl = TextEditingController();
+    String? error;
+    String? submitted;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(
+          brightness: Brightness.light,
+          accent: AppAccentId.ocean,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                submitted = await showAppFormSheet<String>(
+                  context,
+                  title: 'Add item',
+                  primaryLabel: 'Save',
+                  builder: (ctx, setState) => TextField(
+                    controller: ctrl,
+                    decoration: InputDecoration(
+                      labelText: 'Title *',
+                      errorText: error,
+                    ),
+                  ),
+                  onSubmit: (ctx, setState) => () {
+                    if (ctrl.text.trim().isEmpty) {
+                      setState(() => error = 'Required field');
+                      return;
+                    }
+                    Navigator.of(ctx).pop(ctrl.text.trim());
+                  },
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add item'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Required field'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Penicillin');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(submitted, 'Penicillin');
+  });
 }

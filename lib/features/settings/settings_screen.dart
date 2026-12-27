@@ -10,10 +10,8 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../l10n/app_strings.dart';
 
-/// Clean Settings screen grouped into 3 simple cards:
-/// Appearance (non-wrapping 3-segment theme + 5 ringed colour dots),
-/// Security (clear high-contrast switches),
-/// Backup & storage (2 plain rows with chevrons).
+/// Settings screen grouped with clear section eyebrows, labeled accent swatches,
+/// PIN form sheet, and high-contrast controls.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -21,74 +19,83 @@ class SettingsScreen extends ConsumerWidget {
     final pinCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     String? error;
+    var obscure = true;
 
-    final pin = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: const Text('Set local PIN'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Choose a 4 to 6 digit PIN. A forgotten PIN cannot be reset remotely.',
-              ),
-              const SizedBox(height: AppTokens.space12),
-              TextField(
-                controller: pinCtrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 6,
-                decoration: const InputDecoration(
-                  labelText: 'New PIN',
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: AppTokens.space12),
-              TextField(
-                controller: confirmCtrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 6,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm PIN',
-                  counterText: '',
-                ),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: AppTokens.space8),
-                Text(
-                  error!,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(ctx).colorScheme.error,
-                  ),
-                ),
-              ],
-            ],
+    final pin = await showAppFormSheet<String>(
+      context,
+      title: 'Set local PIN',
+      subtitle: 'A forgotten PIN cannot be reset remotely',
+      primaryLabel: 'Save PIN',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Choose a 4 to 6 digit PIN to lock LifeVault on this device.',
+            style: Theme.of(ctx).textTheme.bodyMedium,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
+          const SizedBox(height: AppTokens.space16),
+          TextField(
+            controller: pinCtrl,
+            keyboardType: TextInputType.number,
+            obscureText: obscure,
+            maxLength: 6,
+            decoration: InputDecoration(
+              labelText: 'New PIN',
+              counterText: '',
+              prefixIcon: const Icon(Icons.pin_outlined),
+              suffixIcon: IconButton(
+                tooltip: obscure ? 'Show PIN' : 'Hide PIN',
+                icon: Icon(
+                  obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => obscure = !obscure),
+              ),
             ),
-            FilledButton(
-              onPressed: () {
-                if (!RegExp(r'^\d{4,6}$').hasMatch(pinCtrl.text.trim())) {
-                  setState(() => error = 'PIN must be 4 to 6 digits.');
-                  return;
-                }
-                if (pinCtrl.text.trim() != confirmCtrl.text.trim()) {
-                  setState(() => error = 'PINs do not match.');
-                  return;
-                }
-                Navigator.of(ctx).pop(pinCtrl.text.trim());
-              },
-              child: const Text('Save PIN'),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: confirmCtrl,
+            keyboardType: TextInputType.number,
+            obscureText: obscure,
+            maxLength: 6,
+            decoration: const InputDecoration(
+              labelText: 'Confirm PIN',
+              counterText: '',
+              prefixIcon: Icon(Icons.pin_outlined),
+            ),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          if (error != null) ...[
+            const SizedBox(height: AppTokens.space12),
+            Text(
+              error!,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
             ),
           ],
-        ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (!RegExp(r'^\d{4,6}$').hasMatch(pinCtrl.text.trim())) {
+          setState(() => error = 'PIN must be 4 to 6 digits.');
+          return;
+        }
+        if (pinCtrl.text.trim() != confirmCtrl.text.trim()) {
+          setState(() => error = 'PINs do not match.');
+          return;
+        }
+        Navigator.of(ctx).pop(pinCtrl.text.trim());
+      },
     );
 
     if (pin == null) return;
@@ -149,13 +156,14 @@ class SettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(AppTokens.screenPadding),
             children: [
               // 1. APPEARANCE
+              const SectionEyebrow('Appearance'),
+              const SizedBox(height: AppTokens.space8),
               InfoCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Appearance', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: AppTokens.space12),
-                    // 3 equal-width segments that NEVER wrap or break
+                    Text('Theme', style: theme.textTheme.labelSmall),
+                    const SizedBox(height: AppTokens.space8),
                     _ThemeModeSelector(
                       selected: currentTheme,
                       onChanged: (pref) async {
@@ -176,46 +184,81 @@ class SettingsScreen extends ConsumerWidget {
                         final dotColor = theme.brightness == Brightness.dark
                             ? accent.darkPrimary
                             : accent.lightPrimary;
-                        return Semantics(
-                          label: '${accent.label} accent colour',
-                          selected: isSelected,
-                          button: true,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(28),
-                            onTap: () async {
-                              await ref
-                                  .read(appSettingsProvider.notifier)
-                                  .updateSettings(
-                                    settings.copyWith(accentId: accent.id),
-                                  );
-                            },
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: isSelected
-                                    ? Border.all(color: dotColor, width: 2.5)
-                                    : null,
+                        return Expanded(
+                          child: Semantics(
+                            label: '${accent.label} accent colour',
+                            selected: isSelected,
+                            button: true,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.radiusMd,
                               ),
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: dotColor,
+                              onTap: () async {
+                                await ref
+                                    .read(appSettingsProvider.notifier)
+                                    .updateSettings(
+                                      settings.copyWith(accentId: accent.id),
+                                    );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppTokens.space4,
                                 ),
-                                child: isSelected
-                                    ? Icon(
-                                        Icons.check,
-                                        size: 18,
-                                        color:
-                                            theme.brightness == Brightness.dark
-                                            ? const Color(0xFF0C1220)
-                                            : Colors.white,
-                                      )
-                                    : null,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 44,
+                                      height: 44,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: isSelected
+                                            ? Border.all(
+                                                color: dotColor,
+                                                width: 2.5,
+                                              )
+                                            : null,
+                                      ),
+                                      child: Container(
+                                        width: 30,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: dotColor,
+                                        ),
+                                        child: isSelected
+                                            ? Icon(
+                                                Icons.check,
+                                                size: 18,
+                                                color:
+                                                    theme.brightness ==
+                                                        Brightness.dark
+                                                    ? AppTokens.darkBackground
+                                                    : Colors.white,
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      accent.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: isSelected
+                                            ? theme.colorScheme.onSurface
+                                            : theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -225,16 +268,20 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppTokens.cardGap),
+              const SizedBox(height: AppTokens.space24),
 
               // 2. SECURITY
+              const SectionEyebrow('Security'),
+              const SizedBox(height: AppTokens.space8),
               InfoCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.cardPadding,
+                  vertical: AppTokens.space4,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Security', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: AppTokens.space4),
                     SettingRow(
+                      leadingIcon: Icons.lock_outline,
                       title: 'PIN app lock',
                       subtitle: 'Require PIN to open LifeVault',
                       switchValue: settings.appLockEnabled,
@@ -257,6 +304,7 @@ class SettingsScreen extends ConsumerWidget {
                     if (settings.appLockEnabled) ...[
                       const Divider(),
                       SettingRow(
+                        leadingIcon: Icons.pin_outlined,
                         title: 'Change PIN',
                         subtitle: 'Update your 4 to 6 digit lock PIN',
                         showChevron: true,
@@ -264,6 +312,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const Divider(),
                       SettingRow(
+                        leadingIcon: Icons.fingerprint,
                         title: 'Biometric unlock',
                         subtitle: 'PIN always remains as fallback',
                         switchValue: settings.biometricEnabled,
@@ -278,6 +327,7 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                     const Divider(),
                     SettingRow(
+                      leadingIcon: Icons.visibility_off_outlined,
                       title: 'Hide screen in recents',
                       subtitle: 'Blocks screenshots & previews',
                       switchValue: settings.secureScreenEnabled,
@@ -295,19 +345,20 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppTokens.cardGap),
+              const SizedBox(height: AppTokens.space24),
 
               // 3. BACKUP & STORAGE
+              const SectionEyebrow('Backup & storage'),
+              const SizedBox(height: AppTokens.space8),
               InfoCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.cardPadding,
+                  vertical: AppTokens.space4,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Backup & storage',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppTokens.space4),
                     SettingRow(
+                      leadingIcon: Icons.backup_outlined,
                       title: 'Encrypted backup & restore',
                       subtitle: settings.lastBackupAt != null
                           ? 'Last backup: ${AppFormatters.formatIsoDate(settings.lastBackupAt)}'
@@ -317,6 +368,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const Divider(),
                     SettingRow(
+                      leadingIcon: Icons.folder_outlined,
                       title: 'Document vault storage',
                       subtitle: AppFormatters.formatBytes(vaultBytes),
                       showChevron: true,
@@ -325,58 +377,52 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppTokens.cardGap),
+              const SizedBox(height: AppTokens.space24),
 
-              // 4. HELP
+              // 4. HELP & ABOUT
+              const SectionEyebrow('Help & about'),
+              const SizedBox(height: AppTokens.space8),
               InfoCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.cardPadding,
+                  vertical: AppTokens.space4,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Help', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: AppTokens.space4),
                     SettingRow(
+                      leadingIcon: Icons.menu_book_outlined,
                       title: 'Replay guide',
                       subtitle: 'View the 4-step welcome and Do/Don’t guide',
                       showChevron: true,
                       onTap: () => context.push('/onboarding?replay=true'),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppTokens.cardGap),
-
-              // 5. ABOUT & ECOSYSTEM
-              InfoCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('About', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: AppTokens.space4),
+                    const Divider(),
                     SettingRow(
+                      leadingIcon: Icons.apps_outlined,
                       title: 'Our Apps',
                       subtitle: 'Explore more apps from Samyukt',
-                      leadingIcon: Icons.apps_outlined,
                       showChevron: true,
                       onTap: () => context.push('/our-apps'),
                     ),
                     const Divider(),
                     SettingRow(
+                      leadingIcon: Icons.share_outlined,
                       title: 'Share this app',
                       subtitle: 'Send LifeVault to family or friends',
-                      leadingIcon: Icons.share_outlined,
                       showChevron: true,
                       onTap: () => ref.read(playEcosystemProvider).shareApp(),
                     ),
                     const Divider(),
                     SettingRow(
+                      leadingIcon: Icons.star_outline,
                       title: 'Rate Now',
                       subtitle: 'Open LifeVault on Google Play',
-                      leadingIcon: Icons.star_outline,
                       showChevron: true,
                       onTap: () => ref.read(playEcosystemProvider).rateNow(),
                     ),
                     const Divider(),
                     SettingRow(
+                      leadingIcon: Icons.info_outline,
                       title: 'App version',
                       subtitle:
                           ref
@@ -384,7 +430,6 @@ class SettingsScreen extends ConsumerWidget {
                               .value
                               ?.formattedVersion ??
                           'Loading version...',
-                      leadingIcon: Icons.info_outline,
                     ),
                   ],
                 ),

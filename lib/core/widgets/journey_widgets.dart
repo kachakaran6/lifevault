@@ -23,7 +23,7 @@ class OnboardingPage extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.screenPadding,
-        vertical: AppTokens.space16,
+        vertical: AppTokens.space12,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,35 +65,67 @@ class DoDontCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final accent = isDo ? AppTokens.careGreen : AppTokens.emergencyRed;
+    final headerBg = isDo
+        ? (isDark ? AppTokens.careGreenDark : AppTokens.careGreenLight)
+        : (isDark
+              ? AppTokens.emergencyRedContainerDark
+              : AppTokens.emergencyRedContainerLight);
     final icon = isDo ? Icons.check_circle_outline : Icons.cancel_outlined;
 
     return InfoCard(
-      borderColor: accent,
+      padding: EdgeInsets.zero,
+      borderColor: accent.withValues(alpha: 0.45),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 22, color: accent),
-              const SizedBox(width: AppTokens.space8),
-              Text(
-                title,
-                style: theme.textTheme.titleMedium?.copyWith(color: accent),
-              ),
-            ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.cardPadding,
+              vertical: AppTokens.space12,
+            ),
+            color: headerBg,
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: accent),
+                const SizedBox(width: AppTokens.space8),
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppTokens.space12),
-          ...bullets.map(
-            (b) => Padding(
-              padding: const EdgeInsets.only(bottom: AppTokens.space8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('• ', style: theme.textTheme.bodyLarge),
-                  Expanded(child: Text(b, style: theme.textTheme.bodyLarge)),
-                ],
-              ),
+          Padding(
+            padding: const EdgeInsets.all(AppTokens.cardPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: bullets
+                  .map(
+                    (b) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppTokens.space8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            isDo ? Icons.check : Icons.close,
+                            size: 18,
+                            color: accent,
+                          ),
+                          const SizedBox(width: AppTokens.space8),
+                          Expanded(
+                            child: Text(b, style: theme.textTheme.bodyLarge),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ],
@@ -129,7 +161,7 @@ class ChecklistTile extends StatelessWidget {
             children: [
               Icon(
                 done ? Icons.check_circle : Icons.radio_button_unchecked,
-                size: 24,
+                size: 22,
                 color: done
                     ? AppTokens.careGreen
                     : theme.colorScheme.onSurfaceVariant,
@@ -139,7 +171,7 @@ class ChecklistTile extends StatelessWidget {
                 child: Text(
                   title,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     decoration: done ? TextDecoration.lineThrough : null,
                     color: done
                         ? theme.colorScheme.onSurfaceVariant
@@ -149,7 +181,7 @@ class ChecklistTile extends StatelessWidget {
               ),
               Icon(
                 Icons.chevron_right,
-                size: 22,
+                size: 20,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ],
@@ -252,7 +284,11 @@ class _HelpBlock extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: c),
+          IconBadge(
+            icon: icon,
+            color: c,
+            backgroundColor: c.withValues(alpha: 0.12),
+          ),
           const SizedBox(width: AppTokens.space12),
           Expanded(
             child: Column(
@@ -301,11 +337,19 @@ Future<bool> showBackupPassphraseReminderSheet(BuildContext context) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              AppStrings.backupPassphraseTitle,
-              style: Theme.of(ctx).textTheme.titleLarge,
+            Row(
+              children: [
+                const IconBadge(icon: Icons.key_outlined),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Text(
+                    AppStrings.backupPassphraseTitle,
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppTokens.space12),
+            const SizedBox(height: AppTokens.space16),
             Text(
               AppStrings.backupPassphraseBody,
               style: Theme.of(ctx).textTheme.bodyLarge,

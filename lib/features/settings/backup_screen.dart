@@ -17,7 +17,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../l10n/app_strings.dart';
 
-/// Clean Backup & Restore screen: plain info card, status card, two stacked buttons.
+/// Backup & Restore screen: encryption status card, passphrase sheet with reveal, stacked CTAs.
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
 
@@ -37,78 +37,78 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final passCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     String? error;
+    var obscure = true;
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(title),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(description, style: Theme.of(ctx).textTheme.bodyMedium),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Passphrase (min 6 characters)',
-                    prefixIcon: Icon(Icons.password_outlined),
-                  ),
+    return showAppFormSheet<String>(
+      context,
+      title: title,
+      subtitle: 'AES-256-GCM encrypted · never saved',
+      primaryLabel: 'Continue',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(description, style: Theme.of(ctx).textTheme.bodyMedium),
+          const SizedBox(height: AppTokens.space16),
+          TextField(
+            controller: passCtrl,
+            obscureText: obscure,
+            decoration: InputDecoration(
+              labelText: 'Passphrase (min 6 characters)',
+              prefixIcon: const Icon(Icons.password_outlined),
+              suffixIcon: IconButton(
+                tooltip: obscure ? 'Show passphrase' : 'Hide passphrase',
+                icon: Icon(
+                  obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
-                if (confirm) ...[
-                  const SizedBox(height: AppTokens.space12),
-                  TextField(
-                    controller: confirmCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm passphrase',
-                      prefixIcon: Icon(Icons.password_outlined),
-                    ),
-                  ),
-                ],
-                if (error != null) ...[
-                  const SizedBox(height: AppTokens.space8),
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(ctx).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ],
+                onPressed: () => setState(() => obscure = !obscure),
+              ),
             ),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final val = passCtrl.text;
-                if (val.trim().length < 6) {
-                  setState(
-                    () => error = 'Passphrase must be at least 6 characters.',
-                  );
-                  return;
-                }
-                if (confirm && val != confirmCtrl.text) {
-                  setState(() => error = 'Passphrases do not match.');
-                  return;
-                }
-                Navigator.of(ctx).pop(val);
+          if (confirm) ...[
+            const SizedBox(height: AppTokens.space12),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: obscure,
+              decoration: const InputDecoration(
+                labelText: 'Confirm passphrase',
+                prefixIcon: Icon(Icons.password_outlined),
+              ),
+              onChanged: (_) {
+                if (error != null) setState(() => error = null);
               },
-              child: const Text('Continue'),
             ),
           ],
-        ),
+          if (error != null) ...[
+            const SizedBox(height: AppTokens.space12),
+            Text(
+              error!,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+            ),
+          ],
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        final val = passCtrl.text;
+        if (val.trim().length < 6) {
+          setState(() => error = 'Passphrase must be at least 6 characters.');
+          return;
+        }
+        if (confirm && val != confirmCtrl.text) {
+          setState(() => error = 'Passphrases do not match.');
+          return;
+        }
+        Navigator.of(ctx).pop(val);
+      },
     );
-    return result;
   }
 
   Future<void> _exportBackup() async {
@@ -270,7 +270,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final settings = ref.watch(appSettingsProvider).value;
+    final hasBackup = settings?.lastBackupAt != null;
 
     return Scaffold(
       appBar: const AppTopBar(
@@ -285,21 +287,26 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       body: ListView(
         padding: const EdgeInsets.all(AppTokens.screenPadding),
         children: [
-          // Plain info card (no yellow banner)
           InfoCard(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.enhanced_encryption_outlined,
-                  size: 24,
-                  color: theme.colorScheme.primary,
-                ),
+                const IconBadge(icon: Icons.enhanced_encryption_outlined),
                 const SizedBox(width: AppTokens.space12),
                 Expanded(
-                  child: Text(
-                    'Your backup is encrypted. Keep your passphrase safe. It is never saved.',
-                    style: theme.textTheme.bodyLarge,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'End-to-end encrypted file',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Your backup is encrypted with your passphrase. It is never saved by LifeVault.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -307,17 +314,29 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           ),
           const SizedBox(height: AppTokens.cardGap),
 
-          // Status card
           InfoCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                StatusChip(
+                  icon: hasBackup
+                      ? Icons.check_circle_outline
+                      : Icons.info_outline,
+                  label: hasBackup ? 'Backup saved' : 'No backup yet',
+                  backgroundColor: hasBackup
+                      ? (isDark
+                            ? AppTokens.careGreenDark
+                            : AppTokens.careGreenLight)
+                      : null,
+                  foregroundColor: hasBackup ? AppTokens.careGreen : null,
+                ),
+                const SizedBox(height: AppTokens.space12),
                 Text('Last backup', style: theme.textTheme.labelSmall),
-                const SizedBox(height: AppTokens.space4),
+                const SizedBox(height: 2),
                 Text(
-                  settings?.lastBackupAt != null
+                  hasBackup
                       ? '${AppFormatters.formatIsoDate(settings!.lastBackupAt)} · ${AppFormatters.formatBytes(settings.lastBackupSizeBytes ?? 0)}'
-                      : 'Never',
+                      : 'Never created',
                   style: theme.textTheme.titleMedium,
                 ),
               ],
@@ -340,7 +359,23 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           if (_statusMessage != null) ...[
             const SizedBox(height: AppTokens.space16),
             InfoCard(
-              child: Text(_statusMessage!, style: theme.textTheme.bodyLarge),
+              backgroundColor: theme.colorScheme.surfaceContainer,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppTokens.space12),
+                  Expanded(
+                    child: Text(
+                      _statusMessage!,
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ],

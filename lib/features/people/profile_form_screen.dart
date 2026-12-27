@@ -5,10 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 import '../../l10n/app_strings.dart';
 
-/// Create or edit a person profile (PRD §Person profiles).
+/// Create or edit a person profile (grouped sections, quick relationship pills).
 class ProfileFormScreen extends ConsumerStatefulWidget {
   const ProfileFormScreen({super.key, this.existingProfileId});
 
@@ -28,6 +29,8 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   final _addressCtrl = TextEditingController();
   final _relationshipCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+
+  static const _quickRelationships = ['Self', 'Spouse', 'Parent', 'Child'];
 
   DateTime? _dob;
   String _bloodGroup = kBloodGroups.first;
@@ -172,162 +175,224 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   Widget build(BuildContext context) {
     final isEdit = widget.existingProfileId != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit profile' : 'Create profile')),
+      appBar: AppTopBar(title: isEdit ? 'Edit profile' : 'Create profile'),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingStateView()
           : Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(AppTokens.gutter),
+                padding: const EdgeInsets.all(AppTokens.screenPadding),
                 children: [
-                  TextFormField(
-                    controller: _nameCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Full name *',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Please enter the person’s full name.'
-                        : null,
-                  ),
-                  const SizedBox(height: AppTokens.space16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _pickDob,
-                          icon: const Icon(Icons.calendar_today_outlined),
-                          label: Text(
-                            _dob == null
-                                ? 'Date of birth'
-                                : AppFormatters.formatDate(_dob),
-                          ),
-                        ),
-                      ),
-                      if (_dob != null)
-                        IconButton(
-                          tooltip: 'Clear date of birth',
-                          onPressed: () => setState(() => _dob = null),
-                          icon: const Icon(Icons.clear),
-                        ),
-                    ],
-                  ),
-                  if (_dob == null) ...[
-                    const SizedBox(height: AppTokens.space12),
-                    TextFormField(
-                      controller: _ageCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Approximate age (if DOB unknown)',
-                        prefixIcon: Icon(Icons.cake_outlined),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: AppTokens.space16),
-                  DropdownButtonFormField<String>(
-                    initialValue: _bloodGroup,
-                    decoration: const InputDecoration(
-                      labelText: 'Blood group',
-                      helperText: AppStrings.helpBloodGroup,
-                      prefixIcon: Icon(Icons.bloodtype_outlined),
-                    ),
-                    items: kBloodGroups
-                        .map(
-                          (bg) => DropdownMenuItem(value: bg, child: Text(bg)),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() {
-                        _bloodGroup = v;
-                        if (v == kBloodGroups.first) {
-                          _bloodGroupConfirmed = false;
-                        }
-                      });
-                    },
-                  ),
-                  if (_bloodGroup != kBloodGroups.first)
-                    CheckboxListTile(
-                      value: _bloodGroupConfirmed,
-                      onChanged: (v) =>
-                          setState(() => _bloodGroupConfirmed = v ?? false),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Confirmed from lab report / card'),
-                      subtitle: const Text(
-                        'Leave unchecked if entered from memory.',
-                      ),
-                    ),
-                  const SizedBox(height: AppTokens.space12),
-                  TextFormField(
-                    controller: _relationshipCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Relationship (e.g. Self, Mother, Child)',
-                      prefixIcon: Icon(Icons.family_restroom_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                  TextFormField(
-                    controller: _genderCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Gender (optional)',
-                      prefixIcon: Icon(Icons.badge_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _heightCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
+                  const SectionEyebrow('Identity'),
+                  const SizedBox(height: AppTokens.space8),
+                  InfoCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextFormField(
+                          controller: _nameCtrl,
+                          textCapitalization: TextCapitalization.words,
                           decoration: const InputDecoration(
-                            labelText: 'Height (ft)',
-                            hintText: 'e.g. 5.6',
+                            labelText: 'Full name *',
+                            prefixIcon: Icon(Icons.person_outline),
                           ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Please enter the person’s full name.'
+                              : null,
                         ),
-                      ),
-                      const SizedBox(width: AppTokens.space12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _weightCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
+                        const SizedBox(height: AppTokens.space16),
+                        TextFormField(
+                          controller: _relationshipCtrl,
+                          textCapitalization: TextCapitalization.words,
                           decoration: const InputDecoration(
-                            labelText: 'Weight (kg)',
+                            labelText: 'Relationship (optional)',
+                            hintText: 'e.g. Self, Mother, Child',
+                            prefixIcon: Icon(Icons.family_restroom_outlined),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: AppTokens.space8),
+                        Wrap(
+                          spacing: AppTokens.space8,
+                          runSpacing: AppTokens.space8,
+                          children: _quickRelationships.map((rel) {
+                            final selected =
+                                _relationshipCtrl.text.trim().toLowerCase() ==
+                                rel.toLowerCase();
+                            return ChoiceChip(
+                              label: Text(rel),
+                              selected: selected,
+                              onSelected: (_) => setState(() {
+                                _relationshipCtrl.text = rel;
+                              }),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: AppTokens.space16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _pickDob,
+                                icon: const Icon(Icons.calendar_today_outlined),
+                                label: Text(
+                                  _dob == null
+                                      ? 'Date of birth'
+                                      : AppFormatters.formatDate(_dob),
+                                ),
+                              ),
+                            ),
+                            if (_dob != null)
+                              IconButton(
+                                tooltip: 'Clear date of birth',
+                                onPressed: () => setState(() => _dob = null),
+                                icon: const Icon(Icons.clear),
+                              ),
+                          ],
+                        ),
+                        if (_dob == null) ...[
+                          const SizedBox(height: AppTokens.space12),
+                          TextFormField(
+                            controller: _ageCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Approximate age (if DOB unknown)',
+                              prefixIcon: Icon(Icons.cake_outlined),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppTokens.space12),
+                        TextFormField(
+                          controller: _genderCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Gender (optional)',
+                            prefixIcon: Icon(Icons.badge_outlined),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                  TextFormField(
-                    controller: _addressCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Home address / area (optional)',
-                      prefixIcon: Icon(Icons.home_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                  TextFormField(
-                    controller: _notesCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes / authority note (optional)',
-                      helperText:
-                          'Remind yourself to have permission or guardian authority for another person’s records.',
+                      ],
                     ),
                   ),
                   const SizedBox(height: AppTokens.space24),
-                  FilledButton.icon(
-                    onPressed: _saving ? null : _save,
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(_saving ? 'Saving...' : 'Save profile'),
+
+                  const SectionEyebrow('Blood group & vitals'),
+                  const SizedBox(height: AppTokens.space8),
+                  InfoCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: _bloodGroup,
+                          decoration: const InputDecoration(
+                            labelText: 'Blood group',
+                            helperText: AppStrings.helpBloodGroup,
+                            prefixIcon: Icon(Icons.bloodtype_outlined),
+                          ),
+                          items: kBloodGroups
+                              .map(
+                                (bg) => DropdownMenuItem(
+                                  value: bg,
+                                  child: Text(bg),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v == null) return;
+                            setState(() {
+                              _bloodGroup = v;
+                              if (v == kBloodGroups.first) {
+                                _bloodGroupConfirmed = false;
+                              }
+                            });
+                          },
+                        ),
+                        if (_bloodGroup != kBloodGroups.first) ...[
+                          const SizedBox(height: AppTokens.space8),
+                          CheckboxListTile(
+                            value: _bloodGroupConfirmed,
+                            onChanged: (v) => setState(
+                              () => _bloodGroupConfirmed = v ?? false,
+                            ),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'Confirmed from lab report / card',
+                            ),
+                            subtitle: const Text(
+                              'Leave unchecked if entered from memory.',
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppTokens.space12),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _heightCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Height (ft)',
+                                  hintText: 'e.g. 5.6',
+                                  helperText: 'Decimal ft (5.5 ≈ 5\'6")',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppTokens.space12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _weightCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Weight (kg)',
+                                  hintText: 'e.g. 68',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: AppTokens.space24),
+
+                  const SectionEyebrow('Address & notes'),
+                  const SizedBox(height: AppTokens.space8),
+                  InfoCard(
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _addressCtrl,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: 'Home address / area (optional)',
+                            prefixIcon: Icon(Icons.home_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.space12),
+                        TextFormField(
+                          controller: _notesCtrl,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'Notes / authority note (optional)',
+                            helperText:
+                                'Remind yourself to have permission or guardian authority for another person’s records.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.space24),
+                  PrimaryButton(
+                    label: _saving ? 'Saving...' : 'Save profile',
+                    icon: Icons.save_outlined,
+                    onPressed: _saving ? null : _save,
+                  ),
+                  const SizedBox(height: AppTokens.space16),
                 ],
               ),
             ),

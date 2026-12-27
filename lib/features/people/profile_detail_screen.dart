@@ -70,18 +70,19 @@ class ProfileDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileDetailProvider(profileId));
+    final theme = Theme.of(context);
 
     return profileAsync.when(
       loading: () => const Scaffold(body: LoadingStateView()),
-      error: (e, _) => Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
-        body: const ErrorStateView(message: 'Could not load profile details.'),
+      error: (e, _) => const Scaffold(
+        appBar: AppTopBar(title: 'Profile'),
+        body: ErrorStateView(message: 'Could not load profile details.'),
       ),
       data: (profile) {
         if (profile == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Profile')),
-            body: const EmptyStateView(
+          return const Scaffold(
+            appBar: AppTopBar(title: 'Profile'),
+            body: EmptyStateView(
               icon: Icons.person_off_outlined,
               title: 'Profile not found',
               message: 'It may have been deleted.',
@@ -94,10 +95,13 @@ class ProfileDetailScreen extends ConsumerWidget {
             : null;
         final age =
             AppFormatters.calculateAgeYears(dob) ?? profile.approximateAge;
+        final initial = profile.name.trim().isNotEmpty
+            ? profile.name.trim()[0].toUpperCase()
+            : '?';
 
         return Scaffold(
-          appBar: AppBar(
-            title: Text(profile.name),
+          appBar: AppTopBar(
+            title: profile.name,
             actions: [
               IconButton(
                 tooltip: 'Edit profile',
@@ -128,47 +132,88 @@ class ProfileDetailScreen extends ConsumerWidget {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.all(AppTokens.gutter),
+            padding: const EdgeInsets.all(AppTokens.screenPadding),
             children: [
               // Prominent Emergency Mode action
-              SizedBox(
-                height: AppTokens.emergencyButtonHeight,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTokens.emergencyRed,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () => context.push('/emergency/${profile.id}'),
-                  icon: const Icon(Icons.emergency_outlined),
-                  label: const Text('Open Emergency Mode'),
-                ),
+              HeroEmergencyButton(
+                subtitle: 'Show emergency card for ${profile.name}',
+                onPressed: () => context.push('/emergency/${profile.id}'),
               ),
               const SizedBox(height: AppTokens.space16),
 
               // Identity & Vitals Card
-              SectionCard(
+              InfoCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Profile summary',
-                          style: Theme.of(context).textTheme.titleMedium,
+                        CircleAvatar(
+                          radius: 26,
+                          backgroundColor: theme.colorScheme.primaryContainer,
+                          child: Text(
+                            initial,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
+                          ),
                         ),
-                        StatusChip(
-                          icon: Icons.schedule,
-                          label:
-                              'Updated ${AppFormatters.formatIsoDate(profile.updatedAt)}',
+                        const SizedBox(width: AppTokens.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                profile.name,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                profile.relationship ?? 'Saved profile',
+                                style: theme.textTheme.labelSmall,
+                              ),
+                            ],
+                          ),
                         ),
+                        if (profile.isBloodGroupKnown)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.space12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.errorContainer,
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.radiusSm,
+                              ),
+                              border: Border.all(
+                                color: AppTokens.emergencyRed.withValues(
+                                  alpha: 0.4,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              profile.bloodGroup,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppTokens.space12),
-                    _KeyValueRow(
-                      'Relationship',
-                      profile.relationship ?? 'Not provided',
+                    StatusChip(
+                      icon: Icons.schedule,
+                      label:
+                          'Updated ${AppFormatters.formatIsoDate(profile.updatedAt)}',
                     ),
+                    const SizedBox(height: AppTokens.space12),
+                    const Divider(),
+                    const SizedBox(height: AppTokens.space8),
                     _KeyValueRow(
                       'Age / DOB',
                       dob != null
@@ -189,9 +234,9 @@ class ProfileDetailScreen extends ConsumerWidget {
                         'Height / Weight',
                         '${profile.heightCm != null ? '${(profile.heightCm! / 30.48).toStringAsFixed(1)} ft' : '—'} / ${profile.weightKg?.toString() ?? '—'} kg',
                       ),
-                    if (profile.address != null)
+                    if (profile.address != null && profile.address!.isNotEmpty)
                       _KeyValueRow('Address', profile.address!),
-                    if (profile.notes != null)
+                    if (profile.notes != null && profile.notes!.isNotEmpty)
                       _KeyValueRow('Notes', profile.notes!),
                   ],
                 ),
@@ -203,48 +248,42 @@ class ProfileDetailScreen extends ConsumerWidget {
               const SizedBox(height: AppTokens.space24),
 
               // Quick section links
-              SectionCard(
+              const SectionEyebrow('Linked folders'),
+              const SizedBox(height: AppTokens.space8),
+              InfoCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.cardPadding,
+                  vertical: AppTokens.space4,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Linked folders',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppTokens.space8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.folder_outlined),
-                      title: const Text('Documents'),
-                      subtitle: const Text(
-                        'Reports, prescriptions, imaging, IDs',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
+                    SettingRow(
+                      leadingIcon: Icons.folder_outlined,
+                      title: 'Documents',
+                      subtitle: 'Reports, prescriptions, imaging, IDs',
+                      showChevron: true,
                       onTap: () =>
                           context.push('/documents?personId=${profile.id}'),
                     ),
                     const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.contact_phone_outlined),
-                      title: const Text('Emergency contacts'),
-                      trailing: const Icon(Icons.chevron_right),
+                    SettingRow(
+                      leadingIcon: Icons.contact_phone_outlined,
+                      title: 'Emergency contacts',
+                      showChevron: true,
                       onTap: () => context.push('/contacts'),
                     ),
                     const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.medical_services_outlined),
-                      title: const Text('Doctors'),
-                      trailing: const Icon(Icons.chevron_right),
+                    SettingRow(
+                      leadingIcon: Icons.medical_services_outlined,
+                      title: 'Doctors',
+                      showChevron: true,
                       onTap: () => context.push('/doctors'),
                     ),
                     const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.health_and_safety_outlined),
-                      title: const Text('Insurance policies'),
-                      trailing: const Icon(Icons.chevron_right),
+                    SettingRow(
+                      leadingIcon: Icons.health_and_safety_outlined,
+                      title: 'Insurance policies',
+                      showChevron: true,
                       onTap: () =>
                           context.push('/insurance?personId=${profile.id}'),
                     ),
@@ -269,16 +308,21 @@ class _KeyValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 118,
+            width: 120,
             child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
           ),
           Expanded(
-            child: Text(value, style: Theme.of(context).textTheme.bodyLarge),
+            child: Text(
+              value,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),

@@ -86,7 +86,7 @@ class OurAppsScreen extends ConsumerWidget {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(
-                            AppTokens.radiusSm,
+                            AppTokens.radiusMd,
                           ),
                           child: app.iconUrl != null
                               ? Image.network(
@@ -107,7 +107,7 @@ class OurAppsScreen extends ConsumerWidget {
                                 app.appName,
                                 style: theme.textTheme.titleMedium,
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 6),
                               StatusChip(
                                 icon: app.status.isLiveOnStore
                                     ? Icons.check_circle_outline
@@ -147,13 +147,6 @@ class OurAppsScreen extends ConsumerWidget {
 class _FallbackAppIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 52,
-      height: 52,
-      color: scheme.primaryContainer,
-      alignment: Alignment.center,
-      child: Icon(Icons.apps_outlined, color: scheme.onPrimaryContainer),
-    );
+    return const IconBadge(icon: Icons.apps_outlined, size: 52, iconSize: 26);
   }
 }

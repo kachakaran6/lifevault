@@ -10,12 +10,12 @@ import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
 import '../../l10n/app_strings.dart';
 
-/// Saved Doctors directory: uniform layout, single CTA when empty.
+/// Saved Doctors directory: icon badges, form sheet with validation, Call/Maps handoffs.
 class DoctorsScreen extends ConsumerWidget {
   const DoctorsScreen({super.key});
   static const _uuid = Uuid();
 
-  Future<void> _showDoctorDialog(
+  Future<void> _showDoctorSheet(
     BuildContext context,
     WidgetRef ref, {
     Doctor? existing,
@@ -30,6 +30,7 @@ class DoctorsScreen extends ConsumerWidget {
     final addrCtrl = TextEditingController(text: existing?.address ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var isPrimary = false;
+    String? nameError;
 
     final profiles = ref.read(profilesProvider).value ?? [];
     final existingLinks = existing != null
@@ -40,99 +41,94 @@ class DoctorsScreen extends ConsumerWidget {
     final selectedPersonIds = existingLinks.toSet();
 
     if (!context.mounted) return;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add doctor' : 'Edit doctor'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Doctor name *'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: specCtrl,
-                  decoration: const InputDecoration(labelText: 'Specialty'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: clinicCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Clinic / hospital',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: altPhoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Alternate phone',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: addrCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Address'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
-                CheckboxListTile(
-                  value: isPrimary,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Mark as primary doctor'),
-                  onChanged: (v) => setState(() => isPrimary = v ?? false),
-                ),
-                if (profiles.isNotEmpty) ...[
-                  const Text('Link to profiles:'),
-                  ...profiles.map(
-                    (p) => CheckboxListTile(
-                      value: selectedPersonIds.contains(p.id),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(p.name),
-                      onChanged: (checked) => setState(() {
-                        if (checked == true) {
-                          selectedPersonIds.add(p.id);
-                        } else {
-                          selectedPersonIds.remove(p.id);
-                        }
-                      }),
-                    ),
-                  ),
-                ],
-              ],
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add doctor' : 'Edit doctor',
+      subtitle: 'Clinics and treating doctors',
+      primaryLabel: existing == null ? 'Save doctor' : 'Update doctor',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Doctor name *',
+              errorText: nameError,
             ),
+            onChanged: (_) {
+              if (nameError != null) setState(() => nameError = null);
+            },
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: specCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Specialty'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: clinicCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Clinic / hospital'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Phone'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: altPhoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Alternate phone'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: addrCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Address'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Notes'),
+          ),
+          CheckboxListTile(
+            value: isPrimary,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mark as primary doctor'),
+            onChanged: (v) => setState(() => isPrimary = v ?? false),
+          ),
+          if (profiles.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.space8),
+            Text('Link to profiles', style: Theme.of(ctx).textTheme.labelSmall),
+            ...profiles.map(
+              (p) => CheckboxListTile(
+                value: selectedPersonIds.contains(p.id),
+                contentPadding: EdgeInsets.zero,
+                title: Text(p.name),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    selectedPersonIds.add(p.id);
+                  } else {
+                    selectedPersonIds.remove(p.id);
+                  }
+                }),
+              ),
             ),
           ],
-        ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (nameCtrl.text.trim().isEmpty) {
+          setState(() => nameError = 'Please enter the doctor’s name.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -175,6 +171,7 @@ class DoctorsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final doctorsAsync = ref.watch(doctorsProvider);
     final hasItems = doctorsAsync.value?.isNotEmpty == true;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: const AppTopBar(
@@ -186,7 +183,7 @@ class DoctorsScreen extends ConsumerWidget {
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add doctor',
-              onPressed: () => _showDoctorDialog(context, ref),
+              onPressed: () => _showDoctorSheet(context, ref),
               child: const Icon(Icons.add),
             )
           : null,
@@ -202,7 +199,7 @@ class DoctorsScreen extends ConsumerWidget {
               message:
                   '${AppStrings.helpDoctors.what}\n${AppStrings.helpDoctors.add}',
               actionLabel: 'Add doctor',
-              onAction: () => _showDoctorDialog(context, ref),
+              onAction: () => _showDoctorSheet(context, ref),
             );
           }
 
@@ -223,22 +220,22 @@ class DoctorsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        const IconBadge(icon: Icons.medical_services_outlined),
+                        const SizedBox(width: AppTokens.space12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                d.name,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
+                              Text(d.name, style: theme.textTheme.titleMedium),
                               if (d.specialty != null || d.clinic != null)
                                 Text(
                                   [
                                     if (d.specialty != null) d.specialty!,
                                     if (d.clinic != null) d.clinic!,
                                   ].join(' · '),
-                                  style: Theme.of(context).textTheme.labelSmall,
+                                  style: theme.textTheme.labelSmall,
                                 ),
                             ],
                           ),
@@ -247,7 +244,7 @@ class DoctorsScreen extends ConsumerWidget {
                           tooltip: 'Edit',
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () =>
-                              _showDoctorDialog(context, ref, existing: d),
+                              _showDoctorSheet(context, ref, existing: d),
                         ),
                         IconButton(
                           tooltip: 'Delete',
@@ -269,18 +266,18 @@ class DoctorsScreen extends ConsumerWidget {
                       ],
                     ),
                     if (d.phone != null) ...[
-                      const SizedBox(height: AppTokens.space4),
+                      const SizedBox(height: AppTokens.space12),
                       SelectableText(
                         d.phone!,
-                        style: Theme.of(context).textTheme.bodyLarge,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ],
                     if (d.address != null) ...[
                       const SizedBox(height: 2),
-                      Text(
-                        d.address!,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
+                      Text(d.address!, style: theme.textTheme.labelSmall),
                     ],
                     if (d.phone != null || d.address != null) ...[
                       const SizedBox(height: AppTokens.space12),

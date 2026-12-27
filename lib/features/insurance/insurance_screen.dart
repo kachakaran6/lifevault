@@ -11,14 +11,14 @@ import '../../core/widgets/journey_widgets.dart';
 import '../../domain/entities/entities.dart';
 import '../../l10n/app_strings.dart';
 
-/// Insurance policies directory: plain 1-line note, masked numbers, single CTA when empty.
+/// Insurance policies directory: masked policy numbers, icon badges, form sheet.
 class InsuranceScreen extends ConsumerWidget {
   const InsuranceScreen({super.key, this.initialPersonId});
 
   final String? initialPersonId;
   static const _uuid = Uuid();
 
-  Future<void> _showPolicyDialog(
+  Future<void> _showPolicySheet(
     BuildContext context,
     WidgetRef ref, {
     InsurancePolicy? existing,
@@ -50,137 +50,136 @@ class InsuranceScreen extends ConsumerWidget {
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     final allDocs = ref.read(documentsProvider).value ?? [];
     String? documentId = existing?.documentId;
+    String? providerError;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add policy' : 'Edit policy'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (existing == null)
-                  DropdownButtonFormField<String>(
-                    initialValue: personId,
-                    decoration: const InputDecoration(labelText: 'Person'),
-                    items: profiles
-                        .map(
-                          (p) => DropdownMenuItem(
-                            value: p.id,
-                            child: Text(p.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => personId = v);
-                    },
-                  ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: providerCtrl,
-                  decoration: const InputDecoration(labelText: 'Provider *'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: holderCtrl,
-                  decoration: const InputDecoration(labelText: 'Policyholder'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: numberCtrl,
-                  decoration: const InputDecoration(labelText: 'Policy number'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: covCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Coverage amount',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add policy' : 'Edit policy',
+      subtitle: 'Policy numbers stay masked until revealed',
+      primaryLabel: existing == null ? 'Save policy' : 'Update policy',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (existing == null) ...[
+            DropdownButtonFormField<String>(
+              initialValue: personId,
+              decoration: const InputDecoration(labelText: 'Person'),
+              items: profiles
+                  .map(
+                    (p) => DropdownMenuItem(value: p.id, child: Text(p.name)),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => personId = v);
+              },
+            ),
+            const SizedBox(height: AppTokens.space12),
+          ],
+          TextField(
+            controller: providerCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Provider *',
+              errorText: providerError,
+            ),
+            onChanged: (_) {
+              if (providerError != null) setState(() => providerError = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: holderCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Policyholder'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: numberCtrl,
+            decoration: const InputDecoration(labelText: 'Policy number'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: covCtrl,
+            decoration: const InputDecoration(labelText: 'Coverage amount'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
                   controller: startCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Start date (YYYY-MM-DD)',
+                    labelText: 'Start (YYYY-MM-DD)',
                   ),
                 ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
+              ),
+              const SizedBox(width: AppTokens.space12),
+              Expanded(
+                child: TextField(
                   controller: expCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Expiry date (YYYY-MM-DD)',
+                    labelText: 'Expiry (YYYY-MM-DD)',
                   ),
                 ),
-                if (allDocs.isNotEmpty) ...[
-                  const SizedBox(height: AppTokens.space12),
-                  DropdownButtonFormField<String?>(
-                    initialValue: allDocs.any((d) => d.id == documentId)
-                        ? documentId
-                        : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Attached policy document (opt.)',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('None'),
-                      ),
-                      ...allDocs.map(
-                        (d) => DropdownMenuItem<String?>(
-                          value: d.id,
-                          child: Text(d.title),
-                        ),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => documentId = v),
-                  ),
-                ],
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: tpaCtrl,
-                  decoration: const InputDecoration(labelText: 'TPA'),
+              ),
+            ],
+          ),
+          if (allDocs.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.space12),
+            DropdownButtonFormField<String?>(
+              initialValue: allDocs.any((d) => d.id == documentId)
+                  ? documentId
+                  : null,
+              decoration: const InputDecoration(
+                labelText: 'Attached policy document (opt.)',
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('None'),
                 ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: helpCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Claim helpline',
+                ...allDocs.map(
+                  (d) => DropdownMenuItem<String?>(
+                    value: d.id,
+                    child: Text(d.title),
                   ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: cashlessCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Cashless helpline',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (providerCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
+              onChanged: (v) => setState(() => documentId = v),
             ),
           ],
-        ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: tpaCtrl,
+            decoration: const InputDecoration(labelText: 'TPA'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: helpCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Claim helpline'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: cashlessCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Cashless helpline'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Notes'),
+          ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (providerCtrl.text.trim().isEmpty) {
+          setState(() => providerError = 'Please enter the insurer name.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -235,6 +234,7 @@ class InsuranceScreen extends ConsumerWidget {
     final profiles = ref.watch(profilesProvider).value ?? [];
     final profileMap = {for (final p in profiles) p.id: p.name};
     final hasItems = policiesAsync.value?.isNotEmpty == true;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: const AppTopBar(
@@ -246,141 +246,123 @@ class InsuranceScreen extends ConsumerWidget {
       floatingActionButton: hasItems
           ? FloatingActionButton(
               tooltip: 'Add policy',
-              onPressed: () => _showPolicyDialog(context, ref),
+              onPressed: () => _showPolicySheet(context, ref),
               child: const Icon(Icons.add),
             )
           : null,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox.shrink(),
-          Expanded(
-            child: policiesAsync.when(
-              loading: () => const LoadingStateView(),
-              error: (_, _) => const ErrorStateView(
-                message: 'Could not load insurance policies.',
-              ),
-              data: (policies) {
-                if (policies.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.health_and_safety_outlined,
-                    title: 'No policies saved yet',
-                    message:
-                        '${AppStrings.helpInsurance.what}\n${AppStrings.helpInsurance.add}',
-                    actionLabel: 'Add policy',
-                    onAction: () => _showPolicyDialog(context, ref),
-                  );
-                }
+      body: policiesAsync.when(
+        loading: () => const LoadingStateView(),
+        error: (_, _) =>
+            const ErrorStateView(message: 'Could not load insurance policies.'),
+        data: (policies) {
+          if (policies.isEmpty) {
+            return EmptyState(
+              icon: Icons.health_and_safety_outlined,
+              title: 'No policies saved yet',
+              message:
+                  '${AppStrings.helpInsurance.what}\n${AppStrings.helpInsurance.add}',
+              actionLabel: 'Add policy',
+              onAction: () => _showPolicySheet(context, ref),
+            );
+          }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTokens.screenPadding,
-                    AppTokens.space16,
-                    AppTokens.screenPadding,
-                    96,
-                  ),
-                  itemCount: policies.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppTokens.cardGap),
-                  itemBuilder: (ctx, i) {
-                    final pol = policies[i];
-                    final phone = pol.cashlessHelpline ?? pol.helplinePhone;
-                    return ListCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.screenPadding,
+              AppTokens.space16,
+              AppTokens.screenPadding,
+              96,
+            ),
+            itemCount: policies.length,
+            separatorBuilder: (_, _) =>
+                const SizedBox(height: AppTokens.cardGap),
+            itemBuilder: (ctx, i) {
+              final pol = policies[i];
+              final phone = pol.cashlessHelpline ?? pol.helplinePhone;
+              return ListCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const IconBadge(icon: Icons.health_and_safety_outlined),
+                        const SizedBox(width: AppTokens.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      pol.provider,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                    Text(
-                                      profileMap[pol.personId] ??
-                                          'Saved profile',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelSmall,
-                                    ),
-                                  ],
-                                ),
+                              Text(
+                                pol.provider,
+                                style: theme.textTheme.titleMedium,
                               ),
-                              IconButton(
-                                tooltip: 'Edit',
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _showPolicyDialog(
-                                  context,
-                                  ref,
-                                  existing: pol,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Delete',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () async {
-                                  final ok = await showConfirmDestructiveDialog(
-                                    context,
-                                    title: 'Delete ${pol.provider}?',
-                                    message: 'Remove this policy?',
-                                  );
-                                  if (ok) {
-                                    await ref
-                                        .read(repositoryProvider)
-                                        .deleteInsurancePolicy(
-                                          pol.id,
-                                          pol.personId,
-                                        );
-                                    ref
-                                        .read(dataRevisionProvider.notifier)
-                                        .bump();
-                                  }
-                                },
+                              Text(
+                                profileMap[pol.personId] ?? 'Saved profile',
+                                style: theme.textTheme.labelSmall,
                               ),
                             ],
                           ),
-                          const SizedBox(height: AppTokens.space8),
-                          MaskedTextRow(
-                            label: 'Policy number',
-                            value: pol.policyNumber,
-                          ),
-                          const SizedBox(height: AppTokens.space4),
-                          Text(
-                            [
-                              if (pol.expiryDate != null)
-                                'Expires ${pol.expiryDate}',
-                              'Updated ${AppFormatters.formatIsoDate(pol.lastVerifiedAt)}',
-                            ].join(' · '),
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                          if (phone != null) ...[
-                            const SizedBox(height: AppTokens.space12),
-                            PrimaryButton(
-                              label: 'Call helpline',
-                              icon: Icons.call_outlined,
-                              height: AppTokens.minTouchTarget,
-                              onPressed: () async {
-                                final res = await OsHandoff.dialPhone(phone);
-                                if (context.mounted) {
-                                  OsHandoff.showResultSnackBar(context, res);
-                                }
-                              },
-                            ),
-                          ],
-                        ],
+                        ),
+                        IconButton(
+                          tooltip: 'Edit',
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () =>
+                              _showPolicySheet(context, ref, existing: pol),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            final ok = await showConfirmDestructiveDialog(
+                              context,
+                              title: 'Delete ${pol.provider}?',
+                              message: 'Remove this policy?',
+                            );
+                            if (ok) {
+                              await ref
+                                  .read(repositoryProvider)
+                                  .deleteInsurancePolicy(pol.id, pol.personId);
+                              ref.read(dataRevisionProvider.notifier).bump();
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppTokens.space12),
+                    MaskedTextRow(
+                      label: 'Policy number',
+                      value: pol.policyNumber,
+                    ),
+                    const SizedBox(height: AppTokens.space4),
+                    Text(
+                      [
+                        if (pol.coverageAmount != null)
+                          'Cover ${pol.coverageAmount}',
+                        if (pol.expiryDate != null) 'Expires ${pol.expiryDate}',
+                        'Updated ${AppFormatters.formatIsoDate(pol.lastVerifiedAt)}',
+                      ].join(' · '),
+                      style: theme.textTheme.labelSmall,
+                    ),
+                    if (phone != null) ...[
+                      const SizedBox(height: AppTokens.space12),
+                      PrimaryButton(
+                        label: 'Call helpline',
+                        icon: Icons.call_outlined,
+                        height: AppTokens.minTouchTarget,
+                        onPressed: () async {
+                          final res = await OsHandoff.dialPhone(phone);
+                          if (context.mounted) {
+                            OsHandoff.showResultSnackBar(context, res);
+                          }
+                        },
                       ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+                    ],
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

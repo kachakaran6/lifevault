@@ -9,7 +9,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../domain/entities/entities.dart';
 import '../../l10n/app_strings.dart';
 
-/// Complete medical summary section embedded inside a profile detail screen (Phase 4).
+/// Complete medical summary section embedded inside a profile detail screen.
 class MedicalRecordsSection extends ConsumerWidget {
   const MedicalRecordsSection({super.key, required this.profile});
 
@@ -22,21 +22,26 @@ class MedicalRecordsSection extends ConsumerWidget {
     final conditions = ref.watch(conditionsProvider(profile.id)).value ?? [];
     final meds = ref.watch(medicationsProvider(profile.id)).value ?? [];
     final events = ref.watch(medicalEventsProvider(profile.id)).value ?? [];
+    final theme = Theme.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // 1. ALLERGIES
-        SectionCard(
+        InfoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _SectionHeader(
                 icon: Icons.warning_amber_outlined,
                 title: 'Allergies',
-                onAdd: () => _showAllergyDialog(context, ref),
+                count: allergies.length,
+                accentColor: allergies.isNotEmpty
+                    ? AppTokens.emergencyRed
+                    : null,
+                onAdd: () => _showAllergySheet(context, ref),
               ),
-              const SizedBox(height: AppTokens.space8),
+              const SizedBox(height: AppTokens.space12),
               if (allergies.isEmpty) ...[
                 StatusChip(
                   icon: profile.allergyStatus == AllergyStatus.confirmedNone
@@ -45,10 +50,23 @@ class MedicalRecordsSection extends ConsumerWidget {
                   label: profile.allergyStatus == AllergyStatus.confirmedNone
                       ? 'No known allergies (user-confirmed)'
                       : 'Not recorded — confirm explicitly',
+                  backgroundColor:
+                      profile.allergyStatus == AllergyStatus.confirmedNone
+                      ? (theme.brightness == Brightness.dark
+                            ? AppTokens.careGreenDark
+                            : AppTokens.careGreenLight)
+                      : null,
+                  foregroundColor:
+                      profile.allergyStatus == AllergyStatus.confirmedNone
+                      ? AppTokens.careGreen
+                      : null,
                 ),
                 if (profile.allergyStatus != AllergyStatus.confirmedNone) ...[
-                  const SizedBox(height: AppTokens.space8),
-                  OutlinedButton.icon(
+                  const SizedBox(height: AppTokens.space12),
+                  SecondaryButton(
+                    label: 'Confirm "No known allergies"',
+                    icon: Icons.check_circle_outline,
+                    height: AppTokens.minTouchTarget,
                     onPressed: () async {
                       final ok = await showConfirmDestructiveDialog(
                         context,
@@ -64,220 +82,231 @@ class MedicalRecordsSection extends ConsumerWidget {
                           .confirmNoKnownAllergies(profile.id);
                       ref.read(dataRevisionProvider.notifier).bump();
                     },
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
-                    label: const Text('Confirm "No known allergies"'),
                   ),
                 ],
               ] else
-                ...allergies.map(
-                  (a) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(a.substance),
-                    subtitle: Text(
-                      [
-                        a.severity.label,
-                        if (a.reaction != null && a.reaction!.isNotEmpty)
-                          'Reaction: ${a.reaction}',
-                        if (!a.confirmed) 'Unconfirmed',
-                      ].join(' • '),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Edit allergy',
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          onPressed: () =>
-                              _showAllergyDialog(context, ref, existing: a),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete allergy',
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                          onPressed: () async {
+                ...allergies.asMap().entries.map((entry) {
+                  final a = entry.value;
+                  final isLast = entry.key == allergies.length - 1;
+                  return Column(
+                    children: [
+                      _RecordRow(
+                        title: a.substance,
+                        badges: [
+                          _MetaPill(
+                            label: a.severity.label,
+                            isAlert:
+                                a.severity == AllergySeverity.severe ||
+                                a.severity == AllergySeverity.moderate,
+                          ),
+                          if (!a.confirmed)
+                            const _MetaPill(label: 'Unconfirmed'),
+                        ],
+                        detail: (a.reaction != null && a.reaction!.isNotEmpty)
+                            ? 'Reaction: ${a.reaction}'
+                            : a.notes,
+                        onEdit: () =>
+                            _showAllergySheet(context, ref, existing: a),
+                        onDelete: () async {
+                          final ok = await showConfirmDestructiveDialog(
+                            context,
+                            title: 'Delete ${a.substance}?',
+                            message: 'Remove this allergy record?',
+                          );
+                          if (ok) {
                             await ref
                                 .read(repositoryProvider)
                                 .deleteAllergy(a.id, profile.id);
                             ref.read(dataRevisionProvider.notifier).bump();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                          }
+                        },
+                      ),
+                      if (!isLast) const Divider(),
+                    ],
+                  );
+                }),
             ],
           ),
         ),
         const SizedBox(height: AppTokens.space16),
 
         // 2. CONDITIONS
-        SectionCard(
+        InfoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _SectionHeader(
                 icon: Icons.monitor_heart_outlined,
                 title: 'Medical conditions',
-                onAdd: () => _showConditionDialog(context, ref),
+                count: conditions.length,
+                onAdd: () => _showConditionSheet(context, ref),
               ),
-              const SizedBox(height: AppTokens.space8),
+              const SizedBox(height: AppTokens.space12),
               if (conditions.isEmpty)
-                const Text('No medical conditions recorded.')
+                Text(
+                  'No medical conditions recorded.',
+                  style: theme.textTheme.bodyMedium,
+                )
               else
-                ...conditions.map(
-                  (c) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(c.name),
-                    subtitle: Text(
-                      [
-                        c.status.label,
-                        if (c.diagnosedDate != null)
-                          '${c.isApproximateDate ? 'Approx. ' : ''}${c.diagnosedDate}',
-                        'Updated ${AppFormatters.formatIsoDate(c.updatedAt)}',
-                      ].join(' • '),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Edit condition',
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          onPressed: () =>
-                              _showConditionDialog(context, ref, existing: c),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete condition',
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                          onPressed: () async {
+                ...conditions.asMap().entries.map((entry) {
+                  final c = entry.value;
+                  final isLast = entry.key == conditions.length - 1;
+                  return Column(
+                    children: [
+                      _RecordRow(
+                        title: c.name,
+                        badges: [_MetaPill(label: c.status.label)],
+                        detail: [
+                          if (c.diagnosedDate != null)
+                            '${c.isApproximateDate ? 'Approx. ' : ''}${c.diagnosedDate}',
+                          'Updated ${AppFormatters.formatIsoDate(c.updatedAt)}',
+                        ].join(' · '),
+                        onEdit: () =>
+                            _showConditionSheet(context, ref, existing: c),
+                        onDelete: () async {
+                          final ok = await showConfirmDestructiveDialog(
+                            context,
+                            title: 'Delete ${c.name}?',
+                            message: 'Remove this condition record?',
+                          );
+                          if (ok) {
                             await ref
                                 .read(repositoryProvider)
                                 .deleteCondition(c.id, profile.id);
                             ref.read(dataRevisionProvider.notifier).bump();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                          }
+                        },
+                      ),
+                      if (!isLast) const Divider(),
+                    ],
+                  );
+                }),
             ],
           ),
         ),
         const SizedBox(height: AppTokens.space16),
 
         // 3. MEDICATIONS
-        SectionCard(
+        InfoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _SectionHeader(
                 icon: Icons.medication_outlined,
                 title: 'Medications',
-                onAdd: () => _showMedicationDialog(context, ref),
+                count: meds.length,
+                onAdd: () => _showMedicationSheet(context, ref),
               ),
-              const SizedBox(height: AppTokens.space8),
+              const SizedBox(height: AppTokens.space12),
               if (meds.isEmpty)
-                const Text('No medications recorded.')
+                Text(
+                  'No medications recorded.',
+                  style: theme.textTheme.bodyMedium,
+                )
               else
-                ...meds.map(
-                  (m) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      [
-                        m.name,
-                        if (m.strength != null && m.strength!.isNotEmpty)
-                          m.strength!,
-                      ].join(' '),
-                    ),
-                    subtitle: Text(
-                      [
-                        m.isActive ? 'Active' : 'Inactive',
-                        if (m.dose != null && m.dose!.isNotEmpty) m.dose!,
-                        if (m.frequency != null && m.frequency!.isNotEmpty)
-                          m.frequency!,
-                        if (m.purpose != null && m.purpose!.isNotEmpty)
-                          m.purpose!,
-                      ].join(' • '),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Edit medication',
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          onPressed: () =>
-                              _showMedicationDialog(context, ref, existing: m),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete medication',
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                          onPressed: () async {
+                ...meds.asMap().entries.map((entry) {
+                  final m = entry.value;
+                  final isLast = entry.key == meds.length - 1;
+                  return Column(
+                    children: [
+                      _RecordRow(
+                        title: [
+                          m.name,
+                          if (m.strength != null && m.strength!.isNotEmpty)
+                            m.strength!,
+                        ].join(' '),
+                        badges: [
+                          _MetaPill(
+                            label: m.isActive ? 'Active' : 'Inactive',
+                            isPositive: m.isActive,
+                          ),
+                        ],
+                        detail: [
+                          if (m.dose != null && m.dose!.isNotEmpty) m.dose!,
+                          if (m.frequency != null && m.frequency!.isNotEmpty)
+                            m.frequency!,
+                          if (m.purpose != null && m.purpose!.isNotEmpty)
+                            m.purpose!,
+                        ].join(' · '),
+                        onEdit: () =>
+                            _showMedicationSheet(context, ref, existing: m),
+                        onDelete: () async {
+                          final ok = await showConfirmDestructiveDialog(
+                            context,
+                            title: 'Delete ${m.name}?',
+                            message: 'Remove this medication record?',
+                          );
+                          if (ok) {
                             await ref
                                 .read(repositoryProvider)
                                 .deleteMedication(m.id, profile.id);
                             ref.read(dataRevisionProvider.notifier).bump();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                          }
+                        },
+                      ),
+                      if (!isLast) const Divider(),
+                    ],
+                  );
+                }),
             ],
           ),
         ),
         const SizedBox(height: AppTokens.space16),
 
         // 4. SURGERIES, ONGOING TREATMENT, IMPORTANT NOTES
-        SectionCard(
+        InfoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _SectionHeader(
                 icon: Icons.healing_outlined,
                 title: 'Surgeries, treatment & notes',
-                onAdd: () => _showEventDialog(context, ref),
+                count: events.length,
+                onAdd: () => _showEventSheet(context, ref),
               ),
-              const SizedBox(height: AppTokens.space8),
+              const SizedBox(height: AppTokens.space12),
               if (events.isEmpty)
-                const Text(
+                Text(
                   'No surgeries, ongoing treatments, or notes recorded.',
+                  style: theme.textTheme.bodyMedium,
                 )
               else
-                ...events.map(
-                  (ev) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(ev.title),
-                    subtitle: Text(
-                      [
-                        ev.eventType.label,
-                        if (ev.eventDate != null && ev.eventDate!.isNotEmpty)
-                          '${ev.isApproximateDate ? 'Approx. ' : ''}${ev.eventDate}',
-                        if (ev.provider != null && ev.provider!.isNotEmpty)
-                          ev.provider!,
-                        if (ev.notes != null && ev.notes!.isNotEmpty) ev.notes!,
-                      ].join(' • '),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Edit entry',
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          onPressed: () =>
-                              _showEventDialog(context, ref, existing: ev),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete entry',
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                          onPressed: () async {
+                ...events.asMap().entries.map((entry) {
+                  final ev = entry.value;
+                  final isLast = entry.key == events.length - 1;
+                  return Column(
+                    children: [
+                      _RecordRow(
+                        title: ev.title,
+                        badges: [_MetaPill(label: ev.eventType.label)],
+                        detail: [
+                          if (ev.eventDate != null && ev.eventDate!.isNotEmpty)
+                            '${ev.isApproximateDate ? 'Approx. ' : ''}${ev.eventDate}',
+                          if (ev.provider != null && ev.provider!.isNotEmpty)
+                            ev.provider!,
+                          if (ev.notes != null && ev.notes!.isNotEmpty)
+                            ev.notes!,
+                        ].join(' · '),
+                        onEdit: () =>
+                            _showEventSheet(context, ref, existing: ev),
+                        onDelete: () async {
+                          final ok = await showConfirmDestructiveDialog(
+                            context,
+                            title: 'Delete ${ev.title}?',
+                            message: 'Remove this record?',
+                          );
+                          if (ok) {
                             await ref
                                 .read(repositoryProvider)
                                 .deleteMedicalEvent(ev.id, profile.id);
                             ref.read(dataRevisionProvider.notifier).bump();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                          }
+                        },
+                      ),
+                      if (!isLast) const Divider(),
+                    ],
+                  );
+                }),
             ],
           ),
         ),
@@ -285,7 +314,7 @@ class MedicalRecordsSection extends ConsumerWidget {
     );
   }
 
-  Future<void> _showAllergyDialog(
+  Future<void> _showAllergySheet(
     BuildContext context,
     WidgetRef ref, {
     Allergy? existing,
@@ -297,70 +326,73 @@ class MedicalRecordsSection extends ConsumerWidget {
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var severity = existing?.severity ?? AllergySeverity.unknown;
     var confirmed = existing?.confirmed ?? false;
+    String? error;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add allergy' : 'Edit allergy'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: substanceCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Substance *',
-                    helperText: AppStrings.helpAllergy,
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: reactionCtrl,
-                  decoration: const InputDecoration(labelText: 'Reaction'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                DropdownButtonFormField<AllergySeverity>(
-                  initialValue: severity,
-                  decoration: const InputDecoration(labelText: 'Severity'),
-                  items: AllergySeverity.values
-                      .map(
-                        (s) => DropdownMenuItem(value: s, child: Text(s.label)),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => severity = v);
-                  },
-                ),
-                CheckboxListTile(
-                  value: confirmed,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Confirmed'),
-                  onChanged: (v) => setState(() => confirmed = v ?? false),
-                ),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                  maxLines: 2,
-                ),
-              ],
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add allergy' : 'Edit allergy',
+      subtitle: profile.name,
+      primaryLabel: existing == null ? 'Save allergy' : 'Update allergy',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: substanceCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Substance *',
+              helperText: AppStrings.helpAllergy,
+              errorText: error,
+            ),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: reactionCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Reaction (e.g. Rash, swelling)',
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (substanceCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+          const SizedBox(height: AppTokens.space16),
+          Text('Severity', style: Theme.of(ctx).textTheme.labelSmall),
+          const SizedBox(height: AppTokens.space8),
+          Wrap(
+            spacing: AppTokens.space8,
+            runSpacing: AppTokens.space8,
+            children: AllergySeverity.values
+                .map(
+                  (s) => ChoiceChip(
+                    label: Text(s.label),
+                    selected: severity == s,
+                    onSelected: (_) => setState(() => severity = s),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: AppTokens.space8),
+          CheckboxListTile(
+            value: confirmed,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Confirmed by doctor or test'),
+            onChanged: (v) => setState(() => confirmed = v ?? false),
+          ),
+          TextField(
+            controller: notesCtrl,
+            decoration: const InputDecoration(labelText: 'Notes'),
+            maxLines: 2,
+          ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (substanceCtrl.text.trim().isEmpty) {
+          setState(() => error = 'Please enter the substance.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -388,7 +420,7 @@ class MedicalRecordsSection extends ConsumerWidget {
     }
   }
 
-  Future<void> _showConditionDialog(
+  Future<void> _showConditionSheet(
     BuildContext context,
     WidgetRef ref, {
     MedicalCondition? existing,
@@ -398,71 +430,65 @@ class MedicalRecordsSection extends ConsumerWidget {
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var status = existing?.status ?? ConditionStatus.current;
     var approx = existing?.isApproximateDate ?? false;
+    String? error;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add condition' : 'Edit condition'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Condition name *',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                DropdownButtonFormField<ConditionStatus>(
-                  initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Status'),
-                  items: ConditionStatus.values
-                      .map(
-                        (s) => DropdownMenuItem(value: s, child: Text(s.label)),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => status = v);
-                  },
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: dateCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Diagnosis date (e.g. 2021-05 or 2021)',
-                  ),
-                ),
-                CheckboxListTile(
-                  value: approx,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Approximate / unconfirmed date'),
-                  onChanged: (v) => setState(() => approx = v ?? false),
-                ),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                  maxLines: 2,
-                ),
-              ],
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add condition' : 'Edit condition',
+      subtitle: profile.name,
+      primaryLabel: existing == null ? 'Save condition' : 'Update condition',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: nameCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Condition name *',
+              errorText: error,
+            ),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          DropdownButtonFormField<ConditionStatus>(
+            initialValue: status,
+            decoration: const InputDecoration(labelText: 'Status'),
+            items: ConditionStatus.values
+                .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setState(() => status = v);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: dateCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Diagnosis date (e.g. 2021-05 or 2021)',
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+          CheckboxListTile(
+            value: approx,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Approximate / unconfirmed date'),
+            onChanged: (v) => setState(() => approx = v ?? false),
+          ),
+          TextField(
+            controller: notesCtrl,
+            decoration: const InputDecoration(labelText: 'Notes'),
+            maxLines: 2,
+          ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (nameCtrl.text.trim().isEmpty) {
+          setState(() => error = 'Please enter the condition name.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -490,7 +516,7 @@ class MedicalRecordsSection extends ConsumerWidget {
     }
   }
 
-  Future<void> _showMedicationDialog(
+  Future<void> _showMedicationSheet(
     BuildContext context,
     WidgetRef ref, {
     Medication? existing,
@@ -505,82 +531,88 @@ class MedicalRecordsSection extends ConsumerWidget {
     );
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var isActive = existing?.isActive ?? true;
+    String? error;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add medication' : 'Edit medication'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Medication name *',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add medication' : 'Edit medication',
+      subtitle: profile.name,
+      primaryLabel: existing == null ? 'Save medication' : 'Update medication',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Medication name *',
+              errorText: error,
+            ),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
                   controller: strengthCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Strength (e.g. 500 mg)',
+                    labelText: 'Strength',
+                    hintText: '500 mg',
                   ),
                 ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
+              ),
+              const SizedBox(width: AppTokens.space12),
+              Expanded(
+                child: TextField(
                   controller: doseCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'User-entered dose (as prescribed)',
+                    labelText: 'Dose',
+                    hintText: '1 tablet',
                   ),
                 ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: freqCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Frequency (e.g. Twice daily)',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: purposeCtrl,
-                  decoration: const InputDecoration(labelText: 'Purpose'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: prescriberCtrl,
-                  decoration: const InputDecoration(labelText: 'Prescriber'),
-                ),
-                SwitchListTile(
-                  value: isActive,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Currently active'),
-                  onChanged: (v) => setState(() => isActive = v),
-                ),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                  maxLines: 2,
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: freqCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Frequency (e.g. Twice daily)',
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: purposeCtrl,
+            decoration: const InputDecoration(labelText: 'Purpose'),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: prescriberCtrl,
+            decoration: const InputDecoration(labelText: 'Prescriber'),
+          ),
+          SwitchListTile(
+            value: isActive,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Currently active'),
+            onChanged: (v) => setState(() => isActive = v),
+          ),
+          TextField(
+            controller: notesCtrl,
+            decoration: const InputDecoration(labelText: 'Notes'),
+            maxLines: 2,
+          ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (nameCtrl.text.trim().isEmpty) {
+          setState(() => error = 'Please enter the medication name.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -617,7 +649,7 @@ class MedicalRecordsSection extends ConsumerWidget {
     }
   }
 
-  Future<void> _showEventDialog(
+  Future<void> _showEventSheet(
     BuildContext context,
     WidgetRef ref, {
     MedicalEvent? existing,
@@ -628,76 +660,67 @@ class MedicalRecordsSection extends ConsumerWidget {
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var type = existing?.eventType ?? MedicalEventType.surgery;
     var approx = existing?.isApproximateDate ?? false;
+    String? error;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add record' : 'Edit record'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<MedicalEventType>(
-                  initialValue: type,
-                  decoration: const InputDecoration(labelText: 'Type'),
-                  items: MedicalEventType.values
-                      .map(
-                        (t) => DropdownMenuItem(value: t, child: Text(t.label)),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => type = v);
-                  },
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title *'),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: dateCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Date (optional)',
-                  ),
-                ),
-                CheckboxListTile(
-                  value: approx,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Approximate date'),
-                  onChanged: (v) => setState(() => approx = v ?? false),
-                ),
-                TextField(
-                  controller: providerCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Hospital / Doctor (optional)',
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space12),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                  maxLines: 3,
-                ),
-              ],
+    final saved = await showAppFormSheet<bool>(
+      context,
+      title: existing == null ? 'Add record' : 'Edit record',
+      subtitle: profile.name,
+      primaryLabel: existing == null ? 'Save record' : 'Update record',
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<MedicalEventType>(
+            initialValue: type,
+            decoration: const InputDecoration(labelText: 'Type'),
+            items: MedicalEventType.values
+                .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setState(() => type = v);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: titleCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: 'Title *', errorText: error),
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: dateCtrl,
+            decoration: const InputDecoration(labelText: 'Date (optional)'),
+          ),
+          CheckboxListTile(
+            value: approx,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Approximate date'),
+            onChanged: (v) => setState(() => approx = v ?? false),
+          ),
+          TextField(
+            controller: providerCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Hospital / Doctor (optional)',
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+          const SizedBox(height: AppTokens.space12),
+          TextField(
+            controller: notesCtrl,
+            decoration: const InputDecoration(labelText: 'Notes'),
+            maxLines: 3,
+          ),
+        ],
       ),
+      onSubmit: (ctx, setState) => () {
+        if (titleCtrl.text.trim().isEmpty) {
+          setState(() => error = 'Please enter a title.');
+          return;
+        }
+        Navigator.of(ctx).pop(true);
+      },
     );
 
     if (saved == true) {
@@ -733,21 +756,64 @@ class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.icon,
     required this.title,
+    required this.count,
     required this.onAdd,
+    this.accentColor,
   });
 
   final IconData icon;
   final String title;
+  final int count;
   final VoidCallback onAdd;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = accentColor ?? theme.colorScheme.primary;
     return Row(
       children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: AppTokens.space8),
+        IconBadge(
+          icon: icon,
+          size: 36,
+          iconSize: 18,
+          color: c,
+          backgroundColor: c.withValues(alpha: 0.12),
+        ),
+        const SizedBox(width: AppTokens.space12),
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (count > 0) ...[
+                const SizedBox(width: AppTokens.space8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         TextButton.icon(
           onPressed: onAdd,
@@ -755,6 +821,108 @@ class _SectionHeader extends StatelessWidget {
           label: const Text('Add'),
         ),
       ],
+    );
+  }
+}
+
+class _RecordRow extends StatelessWidget {
+  const _RecordRow({
+    required this.title,
+    required this.badges,
+    required this.onEdit,
+    required this.onDelete,
+    this.detail,
+  });
+
+  final String title;
+  final List<Widget> badges;
+  final String? detail;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (badges.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: badges),
+                ],
+                if (detail != null && detail!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(detail!, style: theme.textTheme.labelSmall),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: onEdit,
+          ),
+          IconButton(
+            tooltip: 'Delete',
+            icon: const Icon(Icons.delete_outline, size: 20),
+            onPressed: onDelete,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetaPill extends StatelessWidget {
+  const _MetaPill({
+    required this.label,
+    this.isAlert = false,
+    this.isPositive = false,
+  });
+
+  final String label;
+  final bool isAlert;
+  final bool isPositive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = isAlert
+        ? (isDark
+              ? AppTokens.emergencyRedContainerDark
+              : AppTokens.emergencyRedContainerLight)
+        : (isPositive
+              ? (isDark ? AppTokens.careGreenDark : AppTokens.careGreenLight)
+              : theme.colorScheme.surfaceContainer);
+    final fg = isAlert
+        ? (isDark ? const Color(0xFFFECACA) : AppTokens.emergencyRed)
+        : (isPositive
+              ? (isDark ? const Color(0xFF86EFAC) : AppTokens.careGreen)
+              : theme.colorScheme.onSurfaceVariant);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+      ),
     );
   }
 }

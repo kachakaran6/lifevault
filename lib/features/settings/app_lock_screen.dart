@@ -24,6 +24,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   final _localAuth = LocalAuthentication();
   String? _error;
   bool _busy = false;
+  bool _obscure = true;
   DateTime? _lockoutUntil;
   Timer? _timer;
   bool _biometricAvailable = false;
@@ -155,13 +156,24 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppTokens.gutter),
+            padding: const EdgeInsets.all(AppTokens.screenPadding),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: BrandLogo(size: 56)),
+                  Center(
+                    child: Container(
+                      width: 88,
+                      height: 88,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const BrandLogo(size: 52),
+                    ),
+                  ),
                   const SizedBox(height: AppTokens.space16),
                   Text(
                     'LifeVault is locked',
@@ -175,43 +187,79 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: AppTokens.space24),
-                  TextField(
-                    controller: _pinController,
-                    keyboardType: TextInputType.number,
-                    obscureText: true,
-                    maxLength: 6,
-                    enabled: !isLockedOut && !_busy,
-                    decoration: const InputDecoration(
-                      labelText: 'PIN',
-                      prefixIcon: Icon(Icons.pin_outlined),
-                      counterText: '',
+                  InfoCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _pinController,
+                          keyboardType: TextInputType.number,
+                          obscureText: _obscure,
+                          maxLength: 6,
+                          enabled: !isLockedOut && !_busy,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 8,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'PIN',
+                            prefixIcon: const Icon(Icons.pin_outlined),
+                            suffixIcon: IconButton(
+                              tooltip: _obscure ? 'Show PIN' : 'Hide PIN',
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                            ),
+                            counterText: '',
+                          ),
+                          onSubmitted: (_) => _verifyPin(),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: AppTokens.space12),
+                          Container(
+                            padding: const EdgeInsets.all(AppTokens.space12),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.errorContainer,
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.radiusSm,
+                              ),
+                            ),
+                            child: Text(
+                              isLockedOut
+                                  ? '$_error Try again in ${waitSeconds}s.'
+                                  : _error!,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppTokens.space16),
+                        PrimaryButton(
+                          label: _busy ? 'Checking...' : 'Unlock with PIN',
+                          icon: Icons.lock_open_outlined,
+                          onPressed: (isLockedOut || _busy) ? null : _verifyPin,
+                        ),
+                        if (_biometricAvailable) ...[
+                          const SizedBox(height: AppTokens.space12),
+                          SecondaryButton(
+                            label: 'Use biometrics',
+                            icon: Icons.fingerprint,
+                            onPressed: isLockedOut ? null : _tryBiometric,
+                          ),
+                        ],
+                      ],
                     ),
-                    onSubmitted: (_) => _verifyPin(),
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: AppTokens.space12),
-                    Text(
-                      isLockedOut
-                          ? '$_error Try again in ${waitSeconds}s.'
-                          : _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                  const SizedBox(height: AppTokens.space16),
-                  FilledButton.icon(
-                    onPressed: (isLockedOut || _busy) ? null : _verifyPin,
-                    icon: const Icon(Icons.lock_open_outlined),
-                    label: Text(_busy ? 'Checking...' : 'Unlock with PIN'),
-                  ),
-                  if (_biometricAvailable) ...[
-                    const SizedBox(height: AppTokens.space12),
-                    OutlinedButton.icon(
-                      onPressed: isLockedOut ? null : _tryBiometric,
-                      icon: const Icon(Icons.fingerprint),
-                      label: const Text('Use biometrics'),
-                    ),
-                  ],
                   const SizedBox(height: AppTokens.space24),
                   Text(
                     'Biometrics are never the only unlock method. Your PIN is '

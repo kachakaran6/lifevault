@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../config/app_config.dart';
 import '../theme/app_tokens.dart';
@@ -14,6 +15,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.automaticallyImplyLeading = true,
+    this.showBottomBorder = true,
   });
 
   final String title;
@@ -22,6 +24,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? backgroundColor;
   final Color? foregroundColor;
   final bool automaticallyImplyLeading;
+  final bool showBottomBorder;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -29,32 +32,37 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fg = foregroundColor ?? theme.colorScheme.onSurface;
     return AppBar(
       automaticallyImplyLeading: automaticallyImplyLeading,
       backgroundColor: backgroundColor ?? theme.appBarTheme.backgroundColor,
-      foregroundColor: foregroundColor ?? theme.appBarTheme.foregroundColor,
+      foregroundColor: fg,
+      iconTheme: IconThemeData(color: fg, size: 24),
+      shape: showBottomBorder
+          ? Border(
+              bottom: BorderSide(color: theme.colorScheme.outline, width: 1),
+            )
+          : const Border(),
       title:
           titleWidget ??
           Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: foregroundColor ?? theme.colorScheme.onSurface,
-            ),
+            style: theme.textTheme.titleLarge?.copyWith(color: fg),
           ),
       actions: actions,
     );
   }
 }
 
-/// Offline LifeVault logo widget using `assets/logo/lifevault_logo.png`.
+/// Crisp vector LifeVault logo widget using `assets/brand/lifevault-icon-primary.svg`.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({
     super.key,
     this.horizontal = false,
     this.reversed = false,
-    this.size = 36,
+    this.size = 34,
   });
 
   final bool horizontal;
@@ -63,11 +71,11 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = Image.asset(
-      'assets/logo/lifevault_logo.png',
+    final icon = SvgPicture.asset(
+      'assets/brand/lifevault-icon-primary.svg',
       height: size,
       width: size,
-      semanticLabel: AppConfig.appName,
+      semanticsLabel: AppConfig.appName,
     );
     if (!horizontal) return icon;
 
@@ -75,10 +83,12 @@ class BrandLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         icon,
-        const SizedBox(width: AppTokens.space8),
+        const SizedBox(width: AppTokens.space12),
         Text(
           AppConfig.appName,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
             color: reversed ? Colors.white : null,
           ),
         ),
@@ -87,7 +97,163 @@ class BrandLogo extends StatelessWidget {
   }
 }
 
-/// Full-width primary button (56dp tall, 14dp radius).
+/// Tonal rounded icon badge that replaces raw floating icons in cards and tiles.
+class IconBadge extends StatelessWidget {
+  const IconBadge({
+    super.key,
+    required this.icon,
+    this.color,
+    this.backgroundColor,
+    this.size = AppTokens.iconBadgeSize,
+    this.iconSize = 22,
+  });
+
+  final IconData icon;
+  final Color? color;
+  final Color? backgroundColor;
+  final double size;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = color ?? scheme.primary;
+    final bg = backgroundColor ?? scheme.primaryContainer;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppTokens.radiusSm + 2),
+      ),
+      child: Icon(icon, size: iconSize, color: fg),
+    );
+  }
+}
+
+/// Tracked uppercase eyebrow label for clean visual section grouping (min 14sp).
+class SectionEyebrow extends StatelessWidget {
+  const SectionEyebrow(this.text, {super.key, this.color});
+
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text.toUpperCase(),
+      style: theme.textTheme.labelSmall?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.7,
+        color: color ?? theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// Hero Emergency Mode trigger card with unmistakable urgency and instant affordance.
+class HeroEmergencyButton extends StatelessWidget {
+  const HeroEmergencyButton({
+    super.key,
+    required this.onPressed,
+    this.subtitle = 'Blood group, allergies, medicines & contacts',
+  });
+
+  final VoidCallback onPressed;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTokens.emergencyRed,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppTokens.emergencyButtonHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.space16,
+              vertical: AppTokens.space16,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  ),
+                  child: const Icon(
+                    Icons.emergency_outlined,
+                    size: 26,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'EMERGENCY MODE',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.92),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space8),
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width primary button (54dp tall, 14dp radius).
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -134,7 +300,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// Full-width secondary outlined button (56dp tall, 14dp radius).
+/// Full-width secondary outlined button (54dp tall, 14dp radius).
 class SecondaryButton extends StatelessWidget {
   const SecondaryButton({
     super.key,
@@ -160,7 +326,7 @@ class SecondaryButton extends StatelessWidget {
     final style = OutlinedButton.styleFrom(
       minimumSize: Size(double.infinity, height),
       foregroundColor: fg,
-      side: BorderSide(color: borderColor ?? fg, width: 1.5),
+      side: BorderSide(color: borderColor ?? scheme.outline, width: 1.5),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTokens.radiusMd),
       ),
@@ -183,7 +349,7 @@ class SecondaryButton extends StatelessWidget {
   }
 }
 
-/// Flat card for plain information / grouped sections (16dp radius, 1dp border, no shadow).
+/// Crisp surface card for grouped sections (16dp radius, 1dp border, zero heavy shadow).
 class InfoCard extends StatelessWidget {
   const InfoCard({
     super.key,
@@ -232,24 +398,27 @@ class SectionCard extends InfoCard {
   });
 }
 
-/// Consistent list-item card (flat, 16dp padding, 16dp radius, 1dp border).
+/// Consistent list-item card (16dp padding, 16dp radius, 1dp border).
 class ListCard extends StatelessWidget {
   const ListCard({
     super.key,
     required this.child,
     this.onTap,
     this.borderColor,
+    this.backgroundColor,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final Color? borderColor;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     return InfoCard(
       onTap: onTap,
       borderColor: borderColor,
+      backgroundColor: backgroundColor,
       padding: const EdgeInsets.all(AppTokens.cardPadding),
       child: child,
     );
@@ -279,7 +448,7 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleLarge,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -295,18 +464,20 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Equal-sized Home Quick Access tile: icon + title ONLY (no sub-caption).
+/// Home Quick Access tile with tinted icon badge, title, and optional live count subtitle.
 class TileButton extends StatelessWidget {
   const TileButton({
     super.key,
     required this.icon,
     required this.title,
     required this.onTap,
+    this.subtitle,
   });
 
   final IconData icon;
   final String title;
   final VoidCallback onTap;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -316,15 +487,41 @@ class TileButton extends StatelessWidget {
       padding: const EdgeInsets.all(AppTokens.space16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, size: 26, color: theme.colorScheme.primary),
-          const SizedBox(height: AppTokens.space12),
-          Text(
-            title,
-            style: theme.textTheme.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconBadge(icon: icon),
+              Icon(
+                Icons.arrow_outward,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.6,
+                ),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: theme.textTheme.labelSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ],
           ),
         ],
       ),
@@ -332,7 +529,7 @@ class TileButton extends StatelessWidget {
   }
 }
 
-/// Consistent settings row with title, 1-line description, and switch or chevron.
+/// Consistent settings row with optional leading badge, title, description, and switch or chevron.
 class SettingRow extends StatelessWidget {
   const SettingRow({
     super.key,
@@ -363,7 +560,13 @@ class SettingRow extends StatelessWidget {
       child: Row(
         children: [
           if (leadingIcon != null) ...[
-            Icon(leadingIcon, size: 24, color: theme.colorScheme.primary),
+            IconBadge(
+              icon: leadingIcon!,
+              size: 38,
+              iconSize: 20,
+              backgroundColor: theme.colorScheme.surfaceContainer,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(width: AppTokens.space12),
           ],
           Expanded(
@@ -385,10 +588,7 @@ class SettingRow extends StatelessWidget {
           ),
           const SizedBox(width: AppTokens.space8),
           if (isSwitch)
-            Transform.scale(
-              scale: 1.05,
-              child: Switch(value: switchValue!, onChanged: onSwitchChanged),
-            )
+            Switch(value: switchValue!, onChanged: onSwitchChanged)
           else if (showChevron)
             Icon(
               Icons.chevron_right,
@@ -445,19 +645,24 @@ class AppFilterChip extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onSelected,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.space16,
-            vertical: AppTokens.space12,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: selected ? scheme.onPrimary : scheme.onSurface,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.space16,
+              vertical: AppTokens.space8,
+            ),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? scheme.onPrimary : scheme.onSurface,
+                ),
+              ),
             ),
           ),
         ),
@@ -491,7 +696,7 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.space12,
-        vertical: AppTokens.space8,
+        vertical: 6,
       ),
       decoration: BoxDecoration(
         color: bg,
@@ -502,7 +707,7 @@ class StatusChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: fg),
-          const SizedBox(width: AppTokens.space4),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
@@ -520,7 +725,7 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// Clean empty state: icon + title + 1-line helper + ONE clear primary button.
+/// Clean empty state: tonal badge + title + helper + ONE clear primary button.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -548,8 +753,17 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 52, color: theme.colorScheme.primary),
-              const SizedBox(height: AppTokens.space16),
+              Container(
+                width: 72,
+                height: 72,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(AppTokens.radiusXl),
+                ),
+                child: Icon(icon, size: 36, color: theme.colorScheme.primary),
+              ),
+              const SizedBox(height: AppTokens.space20),
               Text(
                 title,
                 style: theme.textTheme.titleLarge,
@@ -631,33 +845,49 @@ class ErrorStateView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTokens.space24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
-            const SizedBox(height: AppTokens.space16),
-            Text(
-              message,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            if (recoveryHint != null) ...[
-              const SizedBox(height: AppTokens.space8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+                ),
+                child: Icon(
+                  Icons.error_outline,
+                  size: 34,
+                  color: theme.colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: AppTokens.space16),
               Text(
-                recoveryHint!,
-                style: theme.textTheme.bodyMedium,
+                message,
+                style: theme.textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
+              if (recoveryHint != null) ...[
+                const SizedBox(height: AppTokens.space8),
+                Text(
+                  recoveryHint!,
+                  style: theme.textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (onRetry != null) ...[
+                const SizedBox(height: AppTokens.space20),
+                SecondaryButton(
+                  label: 'Try again',
+                  icon: Icons.refresh,
+                  onPressed: onRetry,
+                ),
+              ],
             ],
-            if (onRetry != null) ...[
-              const SizedBox(height: AppTokens.space20),
-              SecondaryButton(
-                label: 'Try again',
-                icon: Icons.refresh,
-                onPressed: onRetry,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -746,6 +976,117 @@ class _MaskedTextRowState extends State<MaskedTextRow> {
       ],
     );
   }
+}
+
+/// Spacious, keyboard-safe modal bottom sheet for forms (replaces cramped AlertDialogs).
+Future<T?> showAppFormSheet<T>(
+  BuildContext context, {
+  required String title,
+  String? subtitle,
+  required Widget Function(BuildContext sheetContext, StateSetter setState)
+  builder,
+  required String primaryLabel,
+  required VoidCallback? Function(
+    BuildContext sheetContext,
+    StateSetter setState,
+  )
+  onSubmit,
+  String cancelLabel = 'Cancel',
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final theme = Theme.of(ctx);
+        final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+        return Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTokens.screenPadding,
+                    0,
+                    AppTokens.space8,
+                    AppTokens.space12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: theme.textTheme.titleLarge),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(subtitle, style: theme.textTheme.labelSmall),
+                            ],
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(ctx).pop(null),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppTokens.screenPadding),
+                    child: builder(ctx, setState),
+                  ),
+                ),
+                const Divider(),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTokens.screenPadding,
+                      AppTokens.space12,
+                      AppTokens.screenPadding,
+                      AppTokens.space16,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: SecondaryButton(
+                            label: cancelLabel,
+                            height: AppTokens.minTouchTarget,
+                            onPressed: () => Navigator.of(ctx).pop(null),
+                          ),
+                        ),
+                        const SizedBox(width: AppTokens.space12),
+                        Expanded(
+                          flex: 2,
+                          child: PrimaryButton(
+                            label: primaryLabel,
+                            height: AppTokens.minTouchTarget,
+                            onPressed: onSubmit(ctx, setState),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Standard confirmation dialog for destructive actions.

@@ -11,7 +11,7 @@ enum AppAccentId {
     description: 'LifeVault blue',
     lightPrimary: Color(0xFF0F4C81),
     lightSecondary: Color(0xFF1D64B0),
-    lightContainer: Color(0xFFE3EEF9),
+    lightContainer: Color(0xFFEAF3FC),
     lightOnContainer: Color(0xFF0A365D),
     darkPrimary: Color(0xFF7CB8F8),
     darkSecondary: Color(0xFF93C5FD),
@@ -128,7 +128,7 @@ enum AppThemePreference {
   }
 }
 
-/// Centralized flat, high-contrast theme system.
+/// Centralized, high-contrast theme system aligned with LifeVault BrandKit.
 /// Minimum text size across the entire app is 14sp.
 abstract final class AppTheme {
   static ThemeData build({
@@ -145,14 +145,14 @@ abstract final class AppTheme {
     final onPrimaryContainer = isDark
         ? accent.darkOnContainer
         : accent.lightOnContainer;
-    final onPrimary = isDark ? const Color(0xFF0C1220) : Colors.white;
+    final onPrimary = isDark ? AppTokens.darkBackground : Colors.white;
     final background = isDark
         ? AppTokens.darkBackground
         : AppTokens.lightBackground;
     final surface = isDark ? AppTokens.darkSurface : AppTokens.lightSurface;
     final surfaceContainer = isDark
         ? AppTokens.darkSurfaceElevated
-        : const Color(0xFFE8EEF5);
+        : AppTokens.lightSurfaceSubtle;
     final border = isDark ? AppTokens.darkBorder : AppTokens.lightBorder;
     final onSurface = isDark
         ? AppTokens.darkPrimaryText
@@ -190,53 +190,57 @@ abstract final class AppTheme {
       surfaceContainerLow: surface,
       surfaceContainer: surfaceContainer,
       surfaceContainerHigh: isDark
-          ? const Color(0xFF273449)
-          : const Color(0xFFDCE4EE),
+          ? const Color(0xFF23324D)
+          : const Color(0xFFE1EAF6),
       surfaceContainerHighest: isDark
-          ? const Color(0xFF334155)
-          : const Color(0xFFCBD5E1),
+          ? const Color(0xFF2E405E)
+          : const Color(0xFFD0DCEB),
     );
 
-    // Strictly enforce min 14sp everywhere.
+    // Strictly enforce min 14sp everywhere, with crisp typographic hierarchy.
     final textTheme = TextTheme(
       displayLarge: TextStyle(
-        fontSize: 28,
+        fontSize: 30,
         fontWeight: FontWeight.w700,
-        height: 1.2,
+        height: 1.15,
+        letterSpacing: -0.5,
         color: onSurface,
       ),
       headlineMedium: TextStyle(
         fontSize: 24,
         fontWeight: FontWeight.w700,
-        height: 1.25,
+        height: 1.22,
+        letterSpacing: -0.35,
         color: onSurface,
       ),
       titleLarge: TextStyle(
-        fontSize: 22,
+        fontSize: 20,
         fontWeight: FontWeight.w700,
         height: 1.25,
+        letterSpacing: -0.2,
         color: onSurface,
       ),
       titleMedium: TextStyle(
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: FontWeight.w600,
         height: 1.3,
+        letterSpacing: -0.1,
         color: onSurface,
       ),
       bodyLarge: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w400,
-        height: 1.45,
+        height: 1.48,
         color: onSurface,
       ),
       bodyMedium: TextStyle(
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.45,
         color: onSurfaceVariant,
       ),
       labelLarge: TextStyle(
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         height: 1.2,
         color: onSurface,
@@ -256,8 +260,9 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: surface,
+        backgroundColor: background,
         foregroundColor: onSurface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -275,13 +280,39 @@ abstract final class AppTheme {
           side: BorderSide(color: border, width: 1),
         ),
       ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: border,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppTokens.radiusXl),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusXl),
+          side: BorderSide(color: border, width: 1),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
         helperMaxLines: 3,
         errorMaxLines: 3,
-        labelStyle: TextStyle(fontSize: 16, color: onSurfaceVariant),
-        hintStyle: TextStyle(fontSize: 16, color: onSurfaceVariant),
+        labelStyle: TextStyle(fontSize: 15, color: onSurfaceVariant),
+        hintStyle: TextStyle(fontSize: 15, color: onSurfaceVariant),
+        floatingLabelStyle: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: primary,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppTokens.space16,
           vertical: AppTokens.space16,
@@ -302,6 +333,10 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppTokens.radiusMd),
           borderSide: BorderSide(color: colorScheme.error, width: 1.5),
         ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -309,6 +344,10 @@ abstract final class AppTheme {
           minimumSize: const Size(0, AppTokens.primaryButtonHeight),
           backgroundColor: primary,
           foregroundColor: onPrimary,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.space20,
+            vertical: AppTokens.space12,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTokens.radiusMd),
           ),
@@ -319,6 +358,10 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           elevation: 0,
           minimumSize: const Size(0, AppTokens.primaryButtonHeight),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.space20,
+            vertical: AppTokens.space12,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTokens.radiusMd),
           ),
@@ -329,6 +372,10 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           elevation: 0,
           minimumSize: const Size(0, AppTokens.primaryButtonHeight),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.space20,
+            vertical: AppTokens.space12,
+          ),
           side: BorderSide(color: isDark ? border : primary, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTokens.radiusMd),
@@ -342,7 +389,7 @@ abstract final class AppTheme {
             AppTokens.minTouchTarget,
             AppTokens.minTouchTarget,
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -362,7 +409,7 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return primary;
           }
-          return isDark ? const Color(0xFF64748B) : const Color(0xFF64748B);
+          return const Color(0xFF64748B);
         }),
         materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
@@ -380,7 +427,7 @@ abstract final class AppTheme {
         backgroundColor: primary,
         foregroundColor: onPrimary,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          borderRadius: BorderRadius.circular(AppTokens.radiusLg),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
